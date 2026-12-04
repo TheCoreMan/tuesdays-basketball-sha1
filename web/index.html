@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0b0a22">
+  <meta name="description" content="Manage your pickup basketball roster and build balanced five-person teams.">
+  <title>Tuesday Basketball · Pickup organizer</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="site-header">
+    <div class="shell header-inner">
+      <a class="brand" href="#create" aria-label="Tuesday Basketball, Create teams">
+        <span class="brand-ball" aria-hidden="true"><svg viewBox="0 0 32 32" fill="none"><circle cx="16" cy="16" r="13"/><path d="M6.8 6.8 25.2 25.2M6.8 25.2 25.2 6.8M3.5 13.7c6.7-2.6 12 2.9 9 14.8m6.9-25c-3 10.8 1.9 16.4 9.1 14"/></svg></span>
+        <span><strong>TUESDAY</strong><small>BASKETBALL</small></span>
+      </a>
+      <nav aria-label="Main navigation">
+        <a href="#create" id="nav-create" aria-current="page"><span data-icon="court"></span>Create teams</a>
+        <a href="#roster" id="nav-roster"><span data-icon="users"></span>Roster</a>
+      </nav>
+      <span class="header-label"><i></i> ARCADE MODE</span>
+    </div>
+  </header>
+
+  <main class="shell" id="main" tabindex="-1">
+    <div id="create-view">
+      <section class="hero" aria-labelledby="create-title">
+        <img src="/court.svg" alt="" class="hero-art" width="640" height="300">
+        <div class="hero-content">
+          <div class="eyebrow"><span></span> PICKUP ARCADE <b>//</b> 01</div>
+          <h1 id="create-title" tabindex="-1">Create <em>teams</em></h1>
+          <p>Pick tonight’s players and build balanced teams of five.</p>
+        </div>
+        <span class="hero-tag" aria-hidden="true">1993 <b>//</b> ARCADE EDITION</span>
+      </section>
+      <div class="builder-grid">
+        <section class="panel pool" aria-labelledby="pool-title">
+          <div class="panel-head">
+            <div class="panel-title"><span class="tile" data-icon="users"></span><div><div class="kicker">01 // PLAYER SELECT</div><h2 id="pool-title">Pick your players</h2></div></div>
+            <span class="pill" id="pool-count">0 selected</span>
+          </div>
+          <p class="panel-copy">Select players in arrival order. The last arrivals go to the bench if there aren’t enough for another team.</p>
+          <div id="pool-roster"></div>
+          <div class="guests">
+            <div class="guest-head">
+              <div><h3>One-time guests</h3><p>Included after roster players. Not saved to your roster.</p></div>
+              <button class="button secondary" type="button" id="add-guest"><span data-icon="plus"></span> Add guest</button>
+            </div>
+            <ul class="guest-list" id="guest-list" hidden></ul>
+          </div>
+        </section>
+        <aside class="panel chalkboard" aria-labelledby="chalk-title">
+          <div class="panel-title"><span class="tile" data-icon="clip"></span><div><div class="kicker">02 // SCOREBOARD</div><h2 id="chalk-title">Tonight’s lineup</h2></div></div>
+          <div class="stats" aria-label="Lineup summary">
+            <div><strong id="stat-players">0</strong><span>Players</span></div>
+            <div><strong id="stat-teams">0</strong><span>Full teams</span></div>
+            <div><strong id="stat-bench">0</strong><span>On bench</span></div>
+          </div>
+          <p class="lineup-note"><span data-icon="info"></span><span id="lineup-note">Add players to get started. Only complete five-player teams are made.</span></p>
+          <button class="button primary generate" type="button" id="generate" disabled><span data-icon="bolt"></span><span id="generate-label">Generate teams</span><span class="generate-arrow" data-icon="arrow"></span></button>
+          <p class="error" id="generate-error" role="alert" hidden></p>
+          <p class="rank-note">Power ranking: <strong>1–10</strong>, with <strong>10</strong> strongest.</p>
+        </aside>
+      </div>
+      <section class="results" id="results" aria-labelledby="results-title" hidden>
+        <div class="result-head"><div><div class="kicker">03 / GAME NIGHT</div><h2 id="results-title" tabindex="-1">Teams &amp; bench</h2></div><p id="swap-help">To swap, select one player, then a player on another team or the bench.</p></div>
+        <div id="swap-bar" class="swap-bar" hidden><p id="swap-status" aria-live="polite"></p><button type="button" id="cancel-swap" class="button secondary">Cancel swap</button></div>
+        <div id="result-cards" class="result-grid"></div>
+      </section>
+    </div>
+
+    <div id="roster-view" hidden>
+      <section class="hero" aria-labelledby="roster-title">
+        <img src="/court.svg" alt="" class="hero-art" width="640" height="300">
+        <div class="hero-content">
+          <div class="eyebrow"><span></span> PICKUP ARCADE <b>//</b> 02</div>
+          <h1 id="roster-title" tabindex="-1">Player <em>roster</em></h1>
+          <p>Manage your regulars, contact numbers and power rankings.</p>
+        </div>
+        <span class="hero-tag" aria-hidden="true">1993 <b>//</b> ARCADE EDITION</span>
+      </section>
+      <section class="panel roster-panel" aria-labelledby="roster-list-title">
+        <div class="panel-head">
+          <div class="panel-title"><span class="tile" data-icon="users"></span><div><div class="kicker" id="roster-count">PLAYER DIRECTORY</div><h2 id="roster-list-title">Your roster</h2></div></div>
+          <button class="button primary" type="button" id="add-player"><span data-icon="plus"></span> Add player</button>
+        </div>
+        <p class="panel-copy">Power rankings are from <strong>1–10</strong>, with <strong>10</strong> strongest. Phone numbers stay off the team builder.</p>
+        <div id="roster-list"></div>
+      </section>
+    </div>
+  </main>
+
+  <footer class="shell footer"><span>TUESDAY BASKETBALL</span><span>FREE PLAY <b>//</b> 5 ON 5</span></footer>
+  <div id="announcement" class="sr-only" role="status" aria-live="polite"></div>
+
+  <dialog id="editor" aria-labelledby="editor-title">
+    <form id="editor-form">
+      <div class="dialog-head"><div><div class="kicker" id="editor-kicker">PLAYER DIRECTORY</div><h2 id="editor-title">Add player</h2></div><button class="icon-button" id="editor-close" type="button" aria-label="Close dialog"><span data-icon="close"></span></button></div>
+      <p id="editor-description" class="dialog-copy"></p>
+      <label for="player-name">Name</label>
+      <input id="player-name" name="name" required autofocus autocomplete="off">
+      <div id="phone-field"><label for="player-phone">Phone</label><input id="player-phone" name="phone" type="tel" required autocomplete="off" aria-describedby="phone-help"><p class="field-hint" id="phone-help">Enter at least 7 digits. Spaces and punctuation are fine.</p></div>
+      <label for="player-rank">Power ranking</label>
+      <input id="player-rank" name="rank" type="number" required min="1" max="10" step="1" aria-describedby="rank-help">
+      <p class="field-hint" id="rank-help">Use a whole number from 1 to 10. 10 is strongest.</p>
+      <p id="editor-error" class="error" role="alert" hidden></p>
+      <div class="dialog-actions"><button class="button secondary" id="editor-cancel" type="button">Cancel</button><button class="button primary" id="editor-submit" type="submit">Add player</button></div>
+    </form>
+  </dialog>
+  <dialog id="delete-dialog" aria-labelledby="delete-title" aria-describedby="delete-copy">
+    <div class="dialog-head"><div><div class="kicker">PLAYER DIRECTORY</div><h2 id="delete-title">Delete player?</h2></div><button class="icon-button" id="delete-close" type="button" aria-label="Close dialog"><span data-icon="close"></span></button></div>
+    <p id="delete-copy" class="dialog-copy"></p>
+    <p id="delete-error" class="error" role="alert" hidden></p>
+    <div class="dialog-actions"><button class="button secondary" id="delete-cancel" autofocus type="button">Cancel</button><button class="button danger" id="delete-confirm" type="button">Delete player</button></div>
+  </dialog>
+</body>
+</html>

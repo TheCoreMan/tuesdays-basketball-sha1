@@ -1,0 +1,19 @@
+[Unit]
+Description=Tuesday Basketball
+After=network.target
+
+[Service]
+User=exedev
+Group=exedev
+WorkingDirectory=/home/exedev/tuesdays-basketball
+ExecStart=/home/exedev/tuesdays-basketball/bin/tuesdays-basketball
+StateDirectory=tuesdays-basketball
+Environment=SQLITE_PATH=/var/lib/tuesdays-basketball/basketball.db
+Environment=PORT=8000
+UMask=0077
+Restart=on-failure
+RestartSec=2
+NoNewPrivileges=yes
+
+[Install]
+WantedBy=multi-user.target

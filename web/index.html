@@ -63,7 +63,11 @@
           <p class="lineup-note"><span data-icon="info"></span><span id="lineup-note">Add players to get started. Only complete five-player teams are made.</span></p>
           <button class="button primary generate" type="button" id="generate" disabled><span data-icon="bolt"></span><span id="generate-label">Generate teams</span><span class="generate-arrow" data-icon="arrow"></span></button>
           <p class="error" id="generate-error" role="alert" hidden></p>
-          <p class="rank-note">Power ranking: <strong>1–10</strong>, with <strong>10</strong> strongest.</p>
+          <div class="rank-legend" aria-label="Power ranking: 1 lowest, 10 strongest">
+            <span><strong>1</strong> Lowest</span>
+            <span class="rank-ramp" aria-hidden="true"></span>
+            <span><strong>10</strong> Strongest</span>
+          </div>
         </aside>
       </div>
       <section class="results" id="results" aria-labelledby="results-title" hidden>

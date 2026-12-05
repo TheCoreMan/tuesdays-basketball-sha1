@@ -17,6 +17,7 @@ const byId = id => document.getElementById(id);
 const text = (id, value) => { byId(id).textContent = value; };
 const escapeHTML = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
 const power = rank => `<span class="power" aria-label="Power ranking: ${escapeHTML(rank)}">${escapeHTML(rank)}</span>`;
+const rankBand = rank => Number.isInteger(rank) && rank >= 1 && rank <= 10 ? rank : '';
 const ann = message => text('announcement', message);
 const errorAt = (id, message = '') => { byId(id).textContent = message; byId(id).hidden = !message; };
 
@@ -85,11 +86,11 @@ function renderRoster() {
     roster.innerHTML = emptyState('users', 'Your roster is empty', 'Add your first player to start building a lineup.');
     return;
   }
-  pool.innerHTML = `<ul class="player-list">${state.players.map(p => `<li><label class="pick">
+  pool.innerHTML = `<ul class="player-list">${state.players.map(p => `<li><label class="pick" data-rank="${rankBand(p.rank)}">
     <input type="checkbox" value="${p.id}" ${state.selected.includes(p.id) ? 'checked' : ''}>
     <span class="player-name">${escapeHTML(p.name)}</span><span aria-hidden="true" class="order"></span>${power(p.rank)}
   </label></li>`).join('')}</ul>`;
-  roster.innerHTML = state.canManageRoster ? `<ul class="roster-list">${state.players.map(p => `<li>
+  roster.innerHTML = state.canManageRoster ? `<ul class="roster-list">${state.players.map(p => `<li data-rank="${rankBand(p.rank)}">
     <div class="roster-person"><p class="player-name">${escapeHTML(p.name)}</p><p>${escapeHTML(p.phone) || 'No phone number'}</p></div>
     ${power(p.rank)}<div class="row-actions">
     <button type="button" class="icon-button" data-edit="${p.id}" aria-label="Edit ${escapeHTML(p.name)}" title="Edit player">${icon('edit')}</button>
@@ -128,7 +129,7 @@ async function loadRoster() {
 function renderGuests() {
   const list = byId('guest-list');
   list.hidden = !state.guests.length;
-  list.innerHTML = state.guests.map(g => `<li><span class="player-name">${escapeHTML(g.name)}</span>${power(g.rank)}
+  list.innerHTML = state.guests.map(g => `<li data-rank="${rankBand(g.rank)}"><span class="player-name">${escapeHTML(g.name)}</span>${power(g.rank)}
     <button type="button" class="icon-button remove" data-guest="${g.key}" aria-label="Remove guest ${escapeHTML(g.name)}" title="Remove guest">${icon('close')}</button>
   </li>`).join('');
 }
@@ -320,7 +321,7 @@ function renderResults(focusSlot) {
   if (state.swap) text('swap-status', `Selected: ${group(state.swap.team)[state.swap.position].name} · ${teamName(state.swap.team)}. Choose a player in another group.`);
   const card = (players, index, total) => `<article class="result-card ${index === -1 ? 'bench-card' : ''}" aria-labelledby="group-${index}">
     <header><h3 id="group-${index}">${teamName(index)}</h3><span class="pill">${index === -1 ? `${players.length} ${players.length === 1 ? 'player' : 'players'}` : `${total} total power`}</span></header>
-    ${players.length ? `<ul>${players.map((p, position) => `<li><button type="button" class="result-player" data-team="${index}" data-position="${position}" ${canSwap ? `aria-pressed="${sameSlot(state.swap, { team: index, position })}" aria-describedby="swap-help"` : 'disabled'}>
+    ${players.length ? `<ul>${players.map((p, position) => `<li><button type="button" class="result-player" data-rank="${rankBand(p.rank)}" data-team="${index}" data-position="${position}" ${canSwap ? `aria-pressed="${sameSlot(state.swap, { team: index, position })}" aria-describedby="swap-help"` : 'disabled'}>
       <span class="player-name">${escapeHTML(p.name)}</span>${p.guest ? '<span class="guest-badge">Guest</span>' : ''}${power(p.rank)}
     </button></li>`).join('')}</ul>` : '<p class="empty-bench">No players on the bench.</p>'}
   </article>`;

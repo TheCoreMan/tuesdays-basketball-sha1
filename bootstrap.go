@@ -76,7 +76,7 @@ func newApp(ctx context.Context, env *config.Env) (*laravel.App, error) {
 		Routes: laravel.Routes{
 			API: apiRoutes,
 			Bare: func(route *routing.Router, _ *config.Config) {
-				for _, path := range []string{"/", "/index.html", "/app.js", "/styles.css", "/court.svg", "/favicon.svg", "/fonts/anton.woff2", "/fonts/pixelify.woff2", "/fonts/Anton-OFL.txt", "/fonts/Pixelify-OFL.txt"} {
+				for _, path := range []string{"/", "/index.html", "/app.js", "/styles.css", "/court.svg", "/favicon.svg", "/fonts/anton.woff2", "/fonts/pixelify.woff2", "/fonts/oxanium.woff2", "/fonts/Anton-OFL.txt", "/fonts/Pixelify-OFL.txt", "/fonts/Oxanium-OFL.txt"} {
 					route.Handle("GET "+path, files)
 				}
 

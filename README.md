@@ -1,6 +1,6 @@
 # Tuesday Basketball
 
-A small Go web app for managing a pickup basketball roster and building balanced five-person teams. The frontend is embedded in the Go binary; no npm install or frontend build is needed.
+A small Laravel Go web app for managing a pickup basketball roster and building balanced five-person teams. The frontend is embedded in the Go binary; no npm install or frontend build is needed.
 
 ## Run locally
 
@@ -21,7 +21,7 @@ For two teams, the app finds the smallest possible power gap for the ten initial
 
 ## Deploy to Laravel Cloud
 
-Use Cloud's plain Go runtime; this app does not require the Laravel Go framework. See the [official Go deployment guide](https://laravel.com/cloud/docs/deploy-guides/go).
+Use Cloud's Go runtime. The app uses the official `go.laravel.com` framework for bootstrapping, HTTP routing, middleware, and database connections. See the [official Go deployment guide](https://laravel.com/cloud/docs/deploy-guides/go).
 
 1. Import the GitHub repository and select the **Go** runtime. Use the repository root as the entrypoint.
 2. Attach **Serverless Postgres** to the environment. Cloud injects `DATABASE_URL`, and the app creates the roster table on startup. The Cloud database starts empty; local SQLite data is not automatically copied.

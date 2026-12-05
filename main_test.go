@@ -2,7 +2,6 @@ package main
 
 import (
 	"bytes"
-	"context"
 	"encoding/json"
 	"fmt"
 	"math/rand"
@@ -12,7 +11,30 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"go.laravel.com/config"
+	"go.laravel.com/db"
+	"go.laravel.com/db/sqlite"
 )
+
+func TestProductionRequirements(t *testing.T) {
+	for _, tc := range []struct {
+		dsn, password, want string
+	}{
+		{"", "", "APP_PASSWORD"},
+		{"sqlite::memory:", "long-enough-for-tests", "PostgreSQL DATABASE_URL"},
+	} {
+		env := config.NewEnv(map[string]string{
+			"APP_ENV": "production", "DATABASE_URL": tc.dsn, "APP_PASSWORD": tc.password,
+		})
+		if app, err := newApp(t.Context(), env); err == nil {
+			_ = app.Close()
+			t.Fatalf("expected startup to reject invalid %s", tc.want)
+		} else if !strings.Contains(err.Error(), tc.want) {
+			t.Fatalf("expected error about %s, got %v", tc.want, err)
+		}
+	}
+}
 
 func TestRosterAndTeamsAPI(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "roster.db")
@@ -24,12 +46,28 @@ func TestRosterAndTeamsAPI(t *testing.T) {
 
 func testRoster(t *testing.T, path, dsn string) {
 	t.Helper()
-	db, err := openStore(context.Background(), path, dsn)
+	env := config.NewEnv(map[string]string{"SQLITE_PATH": path, "DATABASE_URL": dsn, "APP_PASSWORD": "some-test-password"})
+	if dsn == "" {
+		// Start with a database made by the old server: no migration history or Laravel metadata.
+		previous, err := db.Open(db.Config{URL: "sqlite:" + path}, sqlite.Driver)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := previous.Exec(t.Context(), `CREATE TABLE players (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, phone TEXT NOT NULL, rank INTEGER NOT NULL CHECK (rank BETWEEN 1 AND 10))`); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := previous.Exec(t.Context(), `INSERT INTO players (id,name,phone,rank) VALUES (42,'Legacy player','555-555-1234',7)`); err != nil {
+			t.Fatal(err)
+		}
+		if err := previous.Close(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	handler, err := newApp(t.Context(), env)
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer db.db.Close()
-	handler := appHandler(db, "organizer", "some-test-password")
+	t.Cleanup(func() { _ = handler.Close() })
 	request := func(method, path string, input any, status int, auth bool) *httptest.ResponseRecorder {
 		t.Helper()
 		b, _ := json.Marshal(input)
@@ -46,6 +84,18 @@ func testRoster(t *testing.T, path, dsn string) {
 		return w
 	}
 	request("GET", "/healthz", nil, 200, false)
+	request("HEAD", "/healthz", nil, 200, false)
+	request("GET", "/", nil, 401, false)
+	page := request("GET", "/", nil, 200, true)
+	if !strings.Contains(page.Body.String(), "ARCADE EDITION") || page.Header().Get("Cache-Control") != "no-store" {
+		t.Fatal("arcade page or security headers missing")
+	}
+	request("GET", "/fonts/anton.woff2", nil, 200, true)
+	if icon := request("GET", "/favicon.svg", nil, 200, true); !strings.Contains(icon.Body.String(), "🏀") || !strings.Contains(icon.Header().Get("Content-Type"), "image/svg+xml") {
+		t.Fatal("basketball favicon missing")
+	}
+	request("GET", "/fonts/", nil, 404, true)
+	request("POST", "/api/teams", map[string]string{"typo": "rank"}, 400, true)
 	request("GET", "/api/players", nil, 401, false)
 	request("POST", "/api/players", playerInput{Name: "Mia", Phone: "555-010-1234", Rank: 11}, 422, true)
 	created := request("POST", "/api/players", playerInput{Name: "  Mia  ", Phone: "555-010-1234", Rank: 9}, 201, true)
@@ -54,7 +104,7 @@ func testRoster(t *testing.T, path, dsn string) {
 		t.Fatalf("unexpected player: %+v (%v)", p, err)
 	}
 	endpoint := fmt.Sprintf("/api/players/%d", p.ID)
-	defer db.db.Exec(`DELETE FROM players WHERE id=$1`, p.ID)
+	defer db.From(handler.Context(t.Context())).Exec(t.Context(), `DELETE FROM players WHERE id=?`, p.ID)
 	request("PUT", endpoint, playerInput{Name: "Mia", Phone: p.Phone, Rank: 8}, 200, true)
 	var listed []player
 	if err := json.Unmarshal(request("GET", "/api/players", nil, 200, true).Body.Bytes(), &listed); err != nil || len(listed) == 0 {
@@ -82,13 +132,13 @@ func testRoster(t *testing.T, path, dsn string) {
 		t.Fatal("updated rank missing")
 	}
 	if dsn == "" {
-		reopened, err := openStore(context.Background(), path, "")
+		reopened, err := newApp(t.Context(), env)
 		if err != nil {
 			t.Fatal(err)
 		}
-		defer reopened.db.Close()
-		after, err := reopened.players(context.Background())
-		if err != nil || len(after) != 1 || after[0].ID != p.ID || after[0].Rank != 8 {
+		defer reopened.Close()
+		after, err := players(reopened.Context(t.Context()))
+		if err != nil || len(after) != 2 || after[0].ID != 42 || after[1].ID != p.ID || after[1].Rank != 8 {
 			t.Fatalf("expected saved roster and no guests: %+v (%v)", after, err)
 		}
 	}

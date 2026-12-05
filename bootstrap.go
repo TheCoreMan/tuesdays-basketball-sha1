@@ -26,6 +26,11 @@ var assets embed.FS
 func newApp(ctx context.Context, env *config.Env) (*laravel.App, error) {
 	user := env.String("APP_USER", "organizer")
 	password := env.String("APP_PASSWORD", "")
+	teamUser := env.String("TEAM_BUILDER_USER", "deni")
+	teamPassword := env.String("TEAM_BUILDER_PASSWORD", "")
+	if teamPassword != "" && (teamUser == user || strings.Contains(teamUser, ":") || teamPassword == password) {
+		return nil, errors.New("team builder credentials must be distinct from the organizer credentials, and the username cannot contain a colon")
+	}
 	dsn := env.String("DATABASE_URL", "")
 	environment := strings.ToLower(env.String("APP_ENV", "local"))
 	production := environment == "production"
@@ -80,7 +85,7 @@ func newApp(ctx context.Context, env *config.Env) (*laravel.App, error) {
 		},
 		Middleware: func(m *laravel.Middleware, _ *config.Config) {
 			m.Remove(middleware.HandleCORS{}, middleware.SpoofMethods{})
-			m.Global.Prepend(organizerAccess(user, password))
+			m.Global.Prepend(accountAccess(user, password, teamUser, teamPassword))
 		},
 	})
 	if err != nil {

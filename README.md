@@ -19,6 +19,8 @@ Open `http://localhost:8000`. The roster is saved to `basketball.db` by default.
 
 For two teams, the app finds the smallest possible power gap for the ten initial starters. With more teams it uses a greedy assignment followed by improving swaps.
 
+To enable a separate team-builder login, set `TEAM_BUILDER_PASSWORD` in the environment. Its username defaults to `deni` and can be overridden with `TEAM_BUILDER_USER`. This login can see player names and rankings and generate teams. It cannot see phone numbers or manage the roster. Use a unique password and never commit it to Git.
+
 ## Deploy to Laravel Cloud
 
 Use Cloud's Go runtime. The app uses the official `go.laravel.com` framework for bootstrapping, HTTP routing, middleware, and database connections. See the [official Go deployment guide](https://laravel.com/cloud/docs/deploy-guides/go).

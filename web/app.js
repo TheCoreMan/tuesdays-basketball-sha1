@@ -24,7 +24,7 @@ document.querySelectorAll('[data-icon]').forEach(node => { node.innerHTML = icon
 
 const state = {
   players: [], selected: [], guests: [], nextGuestId: 1,
-  rosterStatus: 'loading', rosterError: '',
+  rosterStatus: 'loading', rosterError: '', canManageRoster: false,
   revision: 0, generating: false, result: null, swap: null,
   editor: null, deleting: null,
 };
@@ -44,7 +44,8 @@ async function request(url, method = 'GET', data) {
 }
 
 function showRoute(focus = false) {
-  const route = location.hash === '#roster' ? 'roster' : 'create';
+  const route = state.canManageRoster && location.hash === '#roster' ? 'roster' : 'create';
+  byId('nav-roster').hidden = !state.canManageRoster;
   for (const name of ['create', 'roster']) {
     byId(`${name}-view`).hidden = name !== route;
     if (name === route) byId(`nav-${name}`).setAttribute('aria-current', 'page');
@@ -78,7 +79,9 @@ function renderRoster() {
     return;
   }
   if (!count) {
-    pool.innerHTML = emptyState('users', 'No roster players yet', 'Add regulars to your roster, or bring in a one-time guest.', `<a class="text-link" href="#roster">Go to roster ${icon('arrow')}</a>`);
+    pool.innerHTML = state.canManageRoster
+      ? emptyState('users', 'No roster players yet', 'Add regulars to your roster, or bring in a one-time guest.', `<a class="text-link" href="#roster">Go to roster ${icon('arrow')}</a>`)
+      : emptyState('users', 'No roster players yet', 'Ask an organizer to add regulars, or bring in a one-time guest.');
     roster.innerHTML = emptyState('users', 'Your roster is empty', 'Add your first player to start building a lineup.');
     return;
   }
@@ -86,12 +89,12 @@ function renderRoster() {
     <input type="checkbox" value="${p.id}" ${state.selected.includes(p.id) ? 'checked' : ''}>
     <span class="player-name">${escapeHTML(p.name)}</span><span aria-hidden="true" class="order"></span>${power(p.rank)}
   </label></li>`).join('')}</ul>`;
-  roster.innerHTML = `<ul class="roster-list">${state.players.map(p => `<li>
+  roster.innerHTML = state.canManageRoster ? `<ul class="roster-list">${state.players.map(p => `<li>
     <div class="roster-person"><p class="player-name">${escapeHTML(p.name)}</p><p>${escapeHTML(p.phone) || 'No phone number'}</p></div>
     ${power(p.rank)}<div class="row-actions">
     <button type="button" class="icon-button" data-edit="${p.id}" aria-label="Edit ${escapeHTML(p.name)}" title="Edit player">${icon('edit')}</button>
     <button type="button" class="icon-button remove" data-delete="${p.id}" aria-label="Delete ${escapeHTML(p.name)}" title="Delete player">${icon('trash')}</button>
-    </div></li>`).join('')}</ul>`;
+    </div></li>`).join('')}</ul>` : '';
   renderOrder();
 }
 
@@ -110,12 +113,15 @@ async function loadRoster() {
     renderRoster();
   }
   try {
-    state.players = (await request('/api/players')) ?? [];
+    const pool = await request('/api/team-pool');
+    state.players = pool.canManageRoster ? await request('/api/players') : pool.players;
+    state.canManageRoster = pool.canManageRoster;
     state.rosterStatus = 'ready';
   } catch (error) {
     state.rosterStatus = 'error';
     state.rosterError = error.message;
   }
+  showRoute();
   renderRoster();
 }
 

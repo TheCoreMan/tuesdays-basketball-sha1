@@ -44,6 +44,56 @@ func TestRosterAndTeamsAPI(t *testing.T) {
 	}
 }
 
+func TestTeamBuilderPermissions(t *testing.T) {
+	app, err := newApp(t.Context(), config.NewEnv(map[string]string{
+		"DATABASE_URL": "sqlite::memory:", "APP_PASSWORD": "organizer-test-password",
+		"TEAM_BUILDER_PASSWORD": "guest-test",
+	}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer app.Close()
+	conn := db.From(app.Context(t.Context()))
+	if _, err := conn.Exec(t.Context(), `INSERT INTO players (name,phone,rank) VALUES ('Regular','5555551234',7)`); err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		method, path, user, pass, body string
+		status                         int
+	}{
+		{"GET", "/api/team-pool", "deni", "wrong", "", 401},
+		{"GET", "/api/team-pool", "deni", "guest-test", "", 200},
+		{"GET", "/api/players", "deni", "guest-test", "", 403},
+		{"POST", "/api/players", "deni", "guest-test", `{}`, 403},
+		{"PUT", "/api/players/1", "deni", "guest-test", `{}`, 403},
+		{"DELETE", "/api/players/1", "deni", "guest-test", "", 403},
+		{"POST", "/api/teams", "deni", "guest-test", `{"playerIds":[1]}`, 200},
+		{"GET", "/api/team-pool", "organizer", "organizer-test-password", "", 200},
+		{"GET", "/api/players", "organizer", "organizer-test-password", "", 200},
+	} {
+		r := httptest.NewRequest(tc.method, tc.path, strings.NewReader(tc.body))
+		r.SetBasicAuth(tc.user, tc.pass)
+		r.Header.Set("Content-Type", "application/json")
+		w := httptest.NewRecorder()
+		app.ServeHTTP(w, r)
+		if w.Code != tc.status {
+			t.Fatalf("%s %s as %s: got %d, want %d: %s", tc.method, tc.path, tc.user, w.Code, tc.status, w.Body)
+		}
+		if tc.user == "deni" && (strings.Contains(w.Body.String(), "5555551234") || strings.Contains(w.Body.String(), `"phone"`)) {
+			t.Fatal("team builder was sent a phone number")
+		}
+		if tc.path == "/api/team-pool" && tc.status == 200 {
+			var pool struct {
+				CanManageRoster bool
+				Players         []teamPlayer
+			}
+			if err := json.Unmarshal(w.Body.Bytes(), &pool); err != nil || pool.CanManageRoster != (tc.user == "organizer") || len(pool.Players) != 1 || pool.Players[0].Rank != 7 {
+				t.Fatalf("unexpected player pool for %s: %s", tc.user, w.Body)
+			}
+		}
+	}
+}
+
 func testRoster(t *testing.T, path, dsn string) {
 	t.Helper()
 	env := config.NewEnv(map[string]string{"SQLITE_PATH": path, "DATABASE_URL": dsn, "APP_PASSWORD": "some-test-password"})

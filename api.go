@@ -90,6 +90,17 @@ func listPlayers(r *web.Request) *web.Response {
 	return web.JSON(p)
 }
 
+func teamPool(r *web.Request) *web.Response {
+	p, err := db.From(r).Select[teamPlayer](r, `SELECT id,name,rank FROM players ORDER BY lower(name),id`)
+	if err != nil {
+		return storeError(r, err)
+	}
+	return web.JSON(struct {
+		CanManageRoster bool         `json:"canManageRoster"`
+		Players         []teamPlayer `json:"players"`
+	}{isOrganizer(r), p})
+}
+
 func createPlayer(r *web.Request) *web.Response {
 	p, invalid := readPlayer(r)
 	if invalid != nil {

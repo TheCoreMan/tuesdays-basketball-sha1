@@ -54,9 +54,21 @@ func TestTeamBuilderPermissions(t *testing.T) {
 	}
 	defer app.Close()
 	conn := db.From(app.Context(t.Context()))
-	if _, err := conn.Exec(t.Context(), `INSERT INTO players (name,phone,rank) VALUES ('Regular','5555551234',7)`); err != nil {
+	if _, err := conn.Exec(t.Context(), `INSERT INTO players (name,phone,rank,portrait) VALUES ('Regular','5555551234',7,0)`); err != nil {
 		t.Fatal(err)
 	}
+	guests := make([]map[string]any, 15)
+	for i := range guests {
+		guests[i] = map[string]any{"name": fmt.Sprintf("Guest %d", i+1), "portrait": i + 1}
+	}
+	teamBody := func() string {
+		b, err := json.Marshal(map[string]any{"playerIds": []int{1}, "guests": guests})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(b)
+	}
+	var privateResult string
 	for _, tc := range []struct {
 		method, path, user, pass, body string
 		status                         int
@@ -68,7 +80,7 @@ func TestTeamBuilderPermissions(t *testing.T) {
 		{"PUT", "/api/players/1", "deni", "guest-test", `{}`, 403},
 		{"DELETE", "/api/players/1", "deni", "guest-test", "", 403},
 		{"POST", "/api/teams", "deni", "guest-test", `{"playerIds":[1]}`, 422},
-		{"POST", "/api/teams", "deni", "guest-test", `{"playerIds":[1],"guests":[{"name":"A","rank":5},{"name":"B","rank":5},{"name":"C","rank":5}]}`, 200},
+		{"POST", "/api/teams", "deni", "guest-test", teamBody(), 200},
 		{"GET", "/api/team-pool", "organizer", "organizer-test-password", "", 200},
 		{"GET", "/api/players", "organizer", "organizer-test-password", "", 200},
 	} {
@@ -83,15 +95,54 @@ func TestTeamBuilderPermissions(t *testing.T) {
 		if tc.user == "deni" && (strings.Contains(w.Body.String(), "5555551234") || strings.Contains(w.Body.String(), `"phone"`)) {
 			t.Fatal("team builder was sent a phone number")
 		}
+		if tc.user == "deni" && (strings.Contains(w.Body.String(), `"rank"`) || strings.Contains(w.Body.String(), `"total"`)) {
+			t.Fatal("team builder was sent a score")
+		}
 		if tc.path == "/api/team-pool" && tc.status == 200 {
 			var pool struct {
 				CanManageRoster bool
 				Players         []teamPlayer
 			}
-			if err := json.Unmarshal(w.Body.Bytes(), &pool); err != nil || pool.CanManageRoster != (tc.user == "organizer") || len(pool.Players) != 1 || pool.Players[0].Rank != 7 {
+			wantRank := 0
+			if tc.user == "organizer" {
+				wantRank = 7
+			}
+			if err := json.Unmarshal(w.Body.Bytes(), &pool); err != nil || pool.CanManageRoster != (tc.user == "organizer") || len(pool.Players) != 1 || pool.Players[0].Rank != wantRank || pool.Players[0].Portrait == nil || *pool.Players[0].Portrait != 0 {
 				t.Fatalf("unexpected player pool for %s: %s", tc.user, w.Body)
 			}
 		}
+		if tc.path == "/api/teams" && tc.status == 200 {
+			var result lineup
+			if err := json.Unmarshal(w.Body.Bytes(), &result); err != nil || len(result.Teams) != 2 || len(result.Queue) != 1 || len(result.Bench) != 1 {
+				t.Fatalf("unexpected private lineup: %s (%v)", w.Body, err)
+			}
+			for _, group := range append(result.Teams, result.Queue...) {
+				if group.Strength != "Solid squad" {
+					t.Fatalf("unexpected private team summary: %+v", group)
+				}
+			}
+			if p := result.Teams[0].Players[0]; p.Portrait == nil || *p.Portrait != 0 {
+				t.Fatalf("configured portrait missing: %+v", p)
+			}
+			if p := result.Bench[0]; p.Portrait == nil || *p.Portrait != 15 {
+				t.Fatalf("guest portrait missing: %+v", p)
+			}
+			privateResult = w.Body.String()
+		}
+	}
+	if _, err := conn.Exec(t.Context(), `UPDATE players SET rank=5 WHERE id=1`); err != nil {
+		t.Fatal(err)
+	}
+	for i := range guests {
+		guests[i]["rank"] = 1 + i%10
+	}
+	r := httptest.NewRequest("POST", "/api/teams", strings.NewReader(teamBody()))
+	r.SetBasicAuth("deni", "guest-test")
+	r.Header.Set("Content-Type", "application/json")
+	w := httptest.NewRecorder()
+	app.ServeHTTP(w, r)
+	if w.Code != 200 || w.Body.String() != privateResult {
+		t.Fatal("changing an exact rank within a band or supplying a guest rank should not change the private lineup")
 	}
 }
 
@@ -149,14 +200,17 @@ func testRoster(t *testing.T, path, dsn string) {
 	request("POST", "/api/teams", map[string]string{"typo": "rank"}, 400, true)
 	request("GET", "/api/players", nil, 401, false)
 	request("POST", "/api/players", playerInput{Name: "Mia", Phone: "555-010-1234", Rank: 11}, 422, true)
-	created := request("POST", "/api/players", playerInput{Name: "  Mia  ", Phone: "555-010-1234", Rank: 9}, 201, true)
+	portrait, invalidPortrait := 0, portraitCount
+	request("POST", "/api/players", playerInput{Name: "Mia", Phone: "555-010-1234", Rank: 8, Portrait: &invalidPortrait}, 422, true)
+	created := request("POST", "/api/players", playerInput{Name: "  Mia  ", Phone: "555-010-1234", Rank: 9, Portrait: &portrait}, 201, true)
 	var p player
-	if err := json.Unmarshal(created.Body.Bytes(), &p); err != nil || p.Name != "Mia" || p.ID < 1 {
+	if err := json.Unmarshal(created.Body.Bytes(), &p); err != nil || p.Name != "Mia" || p.ID < 1 || p.Portrait == nil || *p.Portrait != portrait {
 		t.Fatalf("unexpected player: %+v (%v)", p, err)
 	}
 	endpoint := fmt.Sprintf("/api/players/%d", p.ID)
 	defer db.From(handler.Context(t.Context())).Exec(t.Context(), `DELETE FROM players WHERE id=?`, p.ID)
-	request("PUT", endpoint, playerInput{Name: "Mia", Phone: p.Phone, Rank: 8}, 200, true)
+	portrait = portraitCount - 1
+	request("PUT", endpoint, playerInput{Name: "Mia", Phone: p.Phone, Rank: 8, Portrait: &portrait}, 200, true)
 	var listed []player
 	if err := json.Unmarshal(request("GET", "/api/players", nil, 200, true).Body.Bytes(), &listed); err != nil || len(listed) == 0 {
 		t.Fatalf("unexpected players: %+v (%v)", listed, err)
@@ -196,9 +250,12 @@ func testRoster(t *testing.T, path, dsn string) {
 		}
 		defer reopened.Close()
 		after, err := players(reopened.Context(t.Context()))
-		if err != nil || len(after) != 2 || after[0].ID != 42 || after[1].ID != p.ID || after[1].Rank != 8 {
+		if err != nil || len(after) != 2 || after[0].ID != 42 || after[0].Portrait != nil || after[1].ID != p.ID || after[1].Rank != 8 || after[1].Portrait == nil || *after[1].Portrait != portrait {
 			t.Fatalf("expected saved roster and no guests: %+v (%v)", after, err)
 		}
+	}
+	if cleared := request("PUT", endpoint, playerInput{Name: "Mia", Phone: p.Phone, Rank: 8}, 200, true); strings.Contains(cleared.Body.String(), `"portrait"`) {
+		t.Fatal("resetting to Automatic should clear the saved portrait")
 	}
 	request("DELETE", endpoint, nil, 204, true)
 	request("POST", "/api/teams", map[string]any{"playerIds": []int64{p.ID}, "guests": guests[:3]}, 409, true)

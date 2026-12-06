@@ -8,20 +8,23 @@ import (
 )
 
 type player struct {
-	ID    int64  `json:"id"`
-	Name  string `json:"name"`
-	Phone string `json:"phone"`
-	Rank  int    `json:"rank"`
+	ID       int64  `json:"id"`
+	Name     string `json:"name"`
+	Phone    string `json:"phone"`
+	Rank     int    `json:"rank"`
+	Portrait *int   `json:"portrait,omitempty"`
 }
 
 type playerInput struct {
-	Name  string `json:"name"`
-	Phone string `json:"phone"`
-	Rank  int    `json:"rank"`
+	Name     string `json:"name"`
+	Phone    string `json:"phone"`
+	Rank     int    `json:"rank"`
+	Portrait *int   `json:"portrait"`
 }
 
-// Use the original schema so the new application can open an existing roster
-// without a data copy. Startup is idempotent and never rewrites players.
+const portraitCount = 66
+
+// Add the optional portrait in place so existing roster entries are preserved.
 func ensureRoster(ctx context.Context) error {
 	id := "INTEGER PRIMARY KEY AUTOINCREMENT"
 	isPostgres := db.From(ctx).Dialect() == db.Postgres
@@ -41,11 +44,23 @@ func ensureRoster(ctx context.Context) error {
 				return err
 			}
 		}
-		_, err := conn.Exec(ctx, ddl)
+		if _, err := conn.Exec(ctx, ddl); err != nil {
+			return err
+		}
+		add := "ADD COLUMN"
+		if isPostgres {
+			add += " IF NOT EXISTS"
+		} else {
+			columns, err := conn.Select[string](ctx, `SELECT name FROM pragma_table_info('players') WHERE name = 'portrait'`)
+			if err != nil || len(columns) > 0 {
+				return err
+			}
+		}
+		_, err := conn.Exec(ctx, fmt.Sprintf(`ALTER TABLE players %s portrait INTEGER CHECK (portrait BETWEEN 0 AND %d)`, add, portraitCount-1))
 		return err
 	})
 }
 
 func players(ctx context.Context) ([]player, error) {
-	return db.From(ctx).Select[player](ctx, `SELECT id,name,phone,rank FROM players ORDER BY lower(name),id`)
+	return db.From(ctx).Select[player](ctx, `SELECT id,name,phone,rank,portrait FROM players ORDER BY lower(name),id`)
 }

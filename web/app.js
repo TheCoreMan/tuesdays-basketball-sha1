@@ -16,37 +16,19 @@ const icon = name => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
 const byId = id => document.getElementById(id);
 const text = (id, value) => { byId(id).textContent = value; };
 const escapeHTML = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
-const power = rank => `<span class="power"><span class="sr-only">Power ranking: </span>${escapeHTML(rank)}</span>`;
-// The atlas contains four rows of 16 portraits, then two more.
-function shufflePortraits() {
-  const deck = Array.from({ length: 66 }, (_, i) => i);
-  for (let i = deck.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [deck[i], deck[j]] = [deck[j], deck[i]];
-  }
-  return deck;
-}
-const poolDeck = shufflePortraits();
-const poolPortraits = new Map();
-function poolAvatar(key) {
-  if (!poolPortraits.has(key)) poolPortraits.set(key, poolDeck[poolPortraits.size % poolDeck.length]);
-  return avatar(poolPortraits.get(key));
-}
+const power = rank => Number.isInteger(rank) ? `<span class="power"><span class="sr-only">Power ranking: </span>${rank}</span>` : '';
+const rankAttr = rank => Number.isInteger(rank) ? `data-rank="${rank}"` : '';
+const portraitCount = 66; // Four rows of 16 portraits, then two more.
+const defaultPortrait = id => ((id % portraitCount) * 31) % portraitCount;
+const playerPortrait = p => p.portrait ?? (p.id ? defaultPortrait(p.id) : null);
 function avatar(sprite) {
   if (sprite == null) return `<span class="avatar" aria-hidden="true">${icon('users')}</span>`;
   const x = (sprite % 16) * 49;
   const y = Math.floor(sprite / 16) * 53;
   return `<span class="avatar" data-sprite="${sprite}" aria-hidden="true"><svg viewBox="${x} ${y + 2} 48 48" focusable="false"><image href="/portraits.png" width="783" height="265"/></svg></span>`;
 }
-function assignLineupPortraits(result) {
-  const deck = shufflePortraits();
-  // Deal to starters first, then the queue and bench.
-  const players = [...result.teams, ...result.queue].flatMap(team => team.players).concat(result.bench);
-  players.forEach((player, index) => { player.sprite = deck[index]; });
-}
 const sizeLabel = size => `${size}×${size}`;
 const courtLabel = court => court === 'half' ? 'Half court' : 'Full court';
-const rankBand = rank => Number.isInteger(rank) && rank >= 1 && rank <= 10 ? rank : '';
 const maxPlayers = 20;
 const attendance = () => state.selected.length + state.guests.length;
 const ann = message => text('announcement', message);
@@ -78,6 +60,7 @@ async function request(url, method = 'GET', data) {
 function showRoute(focus = false) {
   const route = state.canManageRoster && location.hash === '#roster' ? 'roster' : 'create';
   byId('nav-roster').hidden = !state.canManageRoster;
+  byId('rank-legend').hidden = !state.canManageRoster;
   for (const name of ['create', 'roster']) {
     byId(`${name}-view`).hidden = name !== route;
     if (name === route) byId(`nav-${name}`).setAttribute('aria-current', 'page');
@@ -117,12 +100,12 @@ function renderRoster() {
     roster.innerHTML = emptyState('users', 'Your roster is empty', 'Add your first player to start building a lineup.');
     return;
   }
-  pool.innerHTML = `<ul class="player-list">${state.players.map(p => `<li><label class="pick" data-rank="${rankBand(p.rank)}">
+  pool.innerHTML = `<ul class="player-list">${state.players.map(p => `<li><label class="pick" ${rankAttr(p.rank)}>
     <input type="checkbox" value="${p.id}" ${state.selected.includes(p.id) ? 'checked' : ''}>
-    ${poolAvatar(`player:${p.id}`)}<span class="player-name">${escapeHTML(p.name)}</span><span aria-hidden="true" class="order"></span>${power(p.rank)}
+    ${avatar(playerPortrait(p))}<span class="player-name">${escapeHTML(p.name)}</span><span aria-hidden="true" class="order"></span>${power(p.rank)}
   </label></li>`).join('')}</ul>`;
-  roster.innerHTML = state.canManageRoster ? `<ul class="roster-list">${state.players.map(p => `<li data-rank="${rankBand(p.rank)}">
-    ${poolAvatar(`player:${p.id}`)}<div class="roster-person"><p class="player-name">${escapeHTML(p.name)}</p><p>${escapeHTML(p.phone) || 'No phone number'}</p></div>
+  roster.innerHTML = state.canManageRoster ? `<ul class="roster-list">${state.players.map(p => `<li ${rankAttr(p.rank)}>
+    ${avatar(playerPortrait(p))}<div class="roster-person"><p class="player-name">${escapeHTML(p.name)}</p><p>${escapeHTML(p.phone) || 'No phone number'}</p></div>
     ${power(p.rank)}<div class="row-actions">
     <button type="button" class="icon-button" data-edit="${p.id}" aria-label="Edit ${escapeHTML(p.name)}" title="Edit player">${icon('edit')}</button>
     <button type="button" class="icon-button remove" data-delete="${p.id}" aria-label="Delete ${escapeHTML(p.name)}" title="Delete player">${icon('trash')}</button>
@@ -156,12 +139,13 @@ async function loadRoster() {
   }
   showRoute();
   renderRoster();
+  renderSummary();
 }
 
 function renderGuests() {
   const list = byId('guest-list');
   list.hidden = !state.guests.length;
-  list.innerHTML = state.guests.map(g => `<li data-rank="${rankBand(g.rank)}">${poolAvatar(`guest:${g.key}`)}<span class="player-name">${escapeHTML(g.name)}</span>${power(g.rank)}
+  list.innerHTML = state.guests.map(g => `<li ${rankAttr(g.rank)}>${avatar(playerPortrait(g))}<span class="player-name">${escapeHTML(g.name)}</span>${power(g.rank)}
     <button type="button" class="icon-button remove" data-guest="${g.key}" aria-label="Remove guest ${escapeHTML(g.name)}" title="Remove guest">${icon('close')}</button>
   </li>`).join('');
 }
@@ -177,7 +161,7 @@ function renderSummary() {
   text('stat-players', players);
   text('stat-teams', eligible ? 2 + queued : 0);
   text('stat-bench', waiting);
-  byId('add-guest').disabled = players >= maxPlayers;
+  byId('add-guest').disabled = players >= maxPlayers || state.rosterStatus === 'loading';
   byId('lineup-format').hidden = !eligible;
   if (eligible) {
     text('lineup-size', sizeLabel(teamSize));
@@ -233,25 +217,50 @@ const editor = byId('editor');
 const editorForm = byId('editor-form');
 const nameInput = byId('player-name');
 const phoneInput = byId('player-phone');
+const rankInput = byId('player-rank');
+const portraitField = byId('portrait-field');
+const portraitOptions = byId('portrait-options');
+portraitOptions.innerHTML = ['auto', ...Array.from({ length: portraitCount }, (_, i) => i)].map(value => {
+  const label = value === 'auto' ? 'Automatic' : `Face ${value + 1}`;
+  return `<label title="${label}"><input class="sr-only" type="radio" name="portrait" value="${value}" ${value === 'auto' ? 'checked' : ''}><span class="sr-only">${label}</span>${avatar(value === 'auto' ? null : value)}</label>`;
+}).join('');
+const selectedPortrait = () => {
+  const value = editorForm.elements.namedItem('portrait').value;
+  return value === 'auto' ? null : Number(value);
+};
+function previewPortrait() {
+  const sprite = selectedPortrait();
+  const id = state.editor.player?.id;
+  byId('portrait-preview').innerHTML = avatar(sprite ?? (id ? defaultPortrait(id) : null));
+  text('portrait-choice', sprite === null ? 'Automatic' : `Face ${sprite + 1}`);
+}
+portraitOptions.addEventListener('change', previewPortrait);
 function openEditor(mode, player) {
   const guest = mode === 'guest';
   const edit = mode === 'edit';
-  state.editor = { mode, player, pending: false };
+  const showRank = !guest || state.canManageRoster;
+  state.editor = { mode, player, showRank, pending: false };
   editorForm.reset();
   errorAt('editor-error');
   nameInput.setCustomValidity('');
   phoneInput.setCustomValidity('');
   text('editor-kicker', guest ? 'TONIGHT’S PLAYER POOL' : 'PLAYER DIRECTORY');
   text('editor-title', guest ? 'Add a guest' : edit ? 'Edit player' : 'Add a player');
-  text('editor-description', guest ? 'This player is only added to tonight’s lineup.' : 'Save a regular to your roster so they’re ready for the next game.');
+  text('editor-description', guest ? (showRank ? 'This player is only added to tonight’s lineup.' : 'This player is only added to tonight’s lineup. All guests are given the same default weight for balancing.') : 'Save a regular to your roster so they’re ready for the next game.');
   text('editor-submit', guest ? 'Add guest' : edit ? 'Save changes' : 'Add player');
   byId('phone-field').hidden = guest;
   phoneInput.required = !guest;
+  byId('rank-field').hidden = !showRank;
+  rankInput.required = showRank;
+  portraitField.hidden = guest;
+  portraitField.open = false;
   if (edit) {
     nameInput.value = player.name;
     phoneInput.value = player.phone;
-    byId('player-rank').value = player.rank;
+    rankInput.value = player.rank;
+    editorForm.elements.namedItem('portrait').value = String(player.portrait ?? 'auto');
   }
+  previewPortrait();
   editor.showModal();
 }
 function editorPending(pending) {
@@ -268,20 +277,25 @@ editor.addEventListener('cancel', event => { if (state.editor?.pending) event.pr
 editorForm.addEventListener('submit', async event => {
   event.preventDefault();
   if (state.editor.pending) return;
-  const { mode, player } = state.editor;
+  const { mode, player, showRank } = state.editor;
   const name = nameInput.value.trim();
   if (!name || Array.from(name).length > 80 || /\p{Cc}/u.test(name)) {
     nameInput.setCustomValidity('Enter a name between 1 and 80 characters.');
     nameInput.reportValidity();
     return;
   }
-  const rank = byId('player-rank').valueAsNumber;
+  const rank = showRank ? rankInput.valueAsNumber : undefined;
   if (mode === 'guest') {
     if (attendance() >= maxPlayers) {
       errorAt('editor-error', 'You can select up to 20 players and guests.');
       return;
     }
-    state.guests.push({ key: state.nextGuestId++, name, rank });
+    const key = state.nextGuestId++;
+    const used = new Set([...state.players.filter(p => state.selected.includes(p.id)), ...state.guests].map(playerPortrait));
+    const start = defaultPortrait(key + 17);
+    let portrait = start;
+    while (used.has(portrait)) portrait = (portrait + 1) % portraitCount;
+    state.guests.push({ key, name, rank, portrait });
     renderGuests();
     draftChanged();
     editor.close();
@@ -298,12 +312,19 @@ editorForm.addEventListener('submit', async event => {
   editorPending(true);
   try {
     const edit = mode === 'edit';
-    const saved = await request(edit ? `/api/players/${player.id}` : '/api/players', edit ? 'PUT' : 'POST', { name, phone, rank });
+    const saved = await request(edit ? `/api/players/${player.id}` : '/api/players', edit ? 'PUT' : 'POST', { name, phone, rank, portrait: selectedPortrait() });
     if (edit) state.players = state.players.map(existing => existing.id === player.id ? saved : existing);
     else state.players.push(saved);
     renderRoster();
     const lineupChanged = edit && state.selected.includes(player.id) && (player.name !== saved.name || player.rank !== saved.rank);
     if (lineupChanged) draftChanged();
+    else if (edit && state.result && player.portrait !== saved.portrait) {
+      const { teams, queue, bench } = state.result;
+      for (const p of [...teams, ...queue].flatMap(team => team.players).concat(bench)) {
+        if (p.id === saved.id) p.portrait = saved.portrait;
+      }
+      renderResults();
+    }
     editorPending(false);
     editor.close();
     (edit ? byId('roster-list').querySelector(`[data-edit="${saved.id}"]`) : byId('add-player'))?.focus();
@@ -361,6 +382,7 @@ byId('delete-confirm').addEventListener('click', async () => {
 const teamName = index => index === -1 ? 'Bench' : index === 2 ? 'Up next' : index === 3 ? 'On deck' : `Team ${index + 1}`;
 const resultTeam = index => index < 2 ? state.result.teams[index] : state.result.queue[index - 2];
 const group = index => index === -1 ? state.result.bench : resultTeam(index).players;
+const teamStrength = team => Number.isInteger(team.total) ? `${team.total} total power` : (team.strength ?? 'Adjusted lineup');
 const sameSlot = (a, b) => a?.team === b?.team && a?.position === b?.position;
 
 // The same basket end is reflected for the opposite end of the full court.
@@ -382,19 +404,19 @@ function renderResults(focusSlot) {
   text('swap-help', 'To swap, select a player, then a player in a different group.');
   byId('swap-bar').hidden = !state.swap;
   if (state.swap) text('swap-status', `Selected: ${group(state.swap.team)[state.swap.position].name} · ${teamName(state.swap.team)}. Choose a player in another group.`);
-  const card = (players, index, total) => `<article class="result-card ${index === -1 ? 'bench-card' : index >= 2 ? 'queue-card' : `court-team court-team-${index + 1}`}" aria-labelledby="group-${index}">
-    <header><h3 id="group-${index}">${teamName(index)}</h3><span class="pill">${index === -1 ? `${players.length} ${players.length === 1 ? 'player' : 'players'}` : `${total} total power`}</span></header>
-    ${players.length ? `<ul>${players.map((p, position) => `<li><button type="button" class="result-player" data-rank="${rankBand(p.rank)}" data-team="${index}" data-position="${position}" aria-pressed="${sameSlot(state.swap, { team: index, position })}" aria-describedby="swap-help">
-      ${avatar(p.sprite)}<span class="result-person"><span class="player-name">${escapeHTML(p.name)}</span>${p.guest ? '<span class="guest-badge">Guest</span>' : ''}</span>${power(p.rank)}<span class="sr-only">, ${teamName(index)}</span>
+  const card = (players, index, summary) => `<article class="result-card ${index === -1 ? 'bench-card' : index >= 2 ? 'queue-card' : `court-team court-team-${index + 1}`}" aria-labelledby="group-${index}">
+    <header><h3 id="group-${index}">${teamName(index)}</h3><span class="pill">${escapeHTML(summary)}</span></header>
+    ${players.length ? `<ul>${players.map((p, position) => `<li><button type="button" class="result-player" ${rankAttr(p.rank)} data-team="${index}" data-position="${position}" aria-pressed="${sameSlot(state.swap, { team: index, position })}" aria-describedby="swap-help">
+      ${avatar(playerPortrait(p))}<span class="result-person"><span class="player-name">${escapeHTML(p.name)}</span>${p.guest ? '<span class="guest-badge">Guest</span>' : ''}</span>${power(p.rank)}<span class="sr-only">, ${teamName(index)}</span>
     </button></li>`).join('')}</ul>` : '<p class="empty-bench">No players on the bench.</p>'}
   </article>`;
   byId('result-cards').innerHTML = `<section class="court-board" aria-labelledby="game-format">
     <h3 class="format-bar court-marquee" id="game-format"><span>${icon('court')}</span><strong>${sizeLabel(teamSize)}</strong><span>${courtLabel(court)}</span></h3>
     <div class="court-floor ${half ? 'court-half' : 'court-full'}">
       <div class="court-markings" aria-hidden="true"><span class="court-center"></span>${basketEnd('start')}${half ? '' : basketEnd('finish')}</div>
-      ${teams.map((team, index) => card(team.players, index, team.total)).join('')}
+      ${teams.map((team, index) => card(team.players, index, teamStrength(team))).join('')}
     </div>
-  </section>${queue.map((team, i) => card(team.players, i + 2, team.total)).join('')}${card(bench, -1)}`;
+  </section>${queue.map((team, i) => card(team.players, i + 2, teamStrength(team))).join('')}${card(bench, -1, `${bench.length} ${bench.length === 1 ? 'player' : 'players'}`)}`;
   byId('results').hidden = false;
   if (focusSlot) byId('result-cards').querySelector(`[data-team="${focusSlot.team}"][data-position="${focusSlot.position}"]`)?.focus();
 }
@@ -407,10 +429,10 @@ byId('generate').addEventListener('click', async () => {
   renderSummary();
   try {
     const result = await request('/api/teams', 'POST', {
-      playerIds: state.selected.slice(), guests: state.guests.map(({ name, rank }) => ({ name, rank })),
+      playerIds: state.selected.slice(), guests: state.guests.map(({ name, rank, portrait }) => ({ name, rank, portrait })),
     });
     if (revision !== state.revision) return;
-    assignLineupPortraits(result);
+
     state.result = result;
     state.swap = null;
     renderResults();
@@ -444,13 +466,14 @@ byId('result-cards').addEventListener('click', event => {
     for (const index of [from.team, slot.team]) {
       if (index !== -1) {
         const team = resultTeam(index);
-        team.total = team.players.reduce((total, p) => total + p.rank, 0);
+        if (Number.isInteger(team.total)) team.total = team.players.reduce((total, p) => total + p.rank, 0);
+        else delete team.strength;
       }
     }
     state.swap = null;
     renderResults(slot);
-    const totals = [from.team, slot.team].filter(index => index !== -1).map(index => `${teamName(index)}: ${resultTeam(index).total} total power.`).join(' ');
-    ann(`Swapped ${first.name} and ${second.name}. ${totals}`);
+    const summaries = [from.team, slot.team].filter(index => index !== -1).map(index => `${teamName(index)}: ${teamStrength(resultTeam(index))}.`).join(' ');
+    ann(`Swapped ${first.name} and ${second.name}. ${summaries}`);
   }
 });
 function cancelSwap() {

@@ -9,15 +9,55 @@ const (
 )
 
 type teamPlayer struct {
-	ID    int64  `json:"id,omitempty"`
-	Name  string `json:"name"`
-	Rank  int    `json:"rank"`
-	Guest bool   `json:"guest"`
+	ID       int64  `json:"id,omitempty"`
+	Name     string `json:"name"`
+	Rank     int    `json:"rank,omitzero"`
+	Guest    bool   `json:"guest"`
+	Portrait *int   `json:"portrait,omitempty"`
 }
 
 type team struct {
-	Players []teamPlayer `json:"players"`
-	Total   int          `json:"total"`
+	Players  []teamPlayer `json:"players"`
+	Total    int          `json:"total,omitzero"`
+	Strength string       `json:"strength,omitempty"`
+}
+
+const typicalGuestWeight = 6
+
+// Team-builder lineups use broad, private weights throughout. Players with
+// different ranks in the same band are indistinguishable even across requests.
+func privateWeight(rank int) int {
+	switch {
+	case rank >= 8:
+		return 9
+	case rank >= 5:
+		return 6
+	default:
+		return 3
+	}
+}
+
+func (l *lineup) hideScores() {
+	for _, teams := range [][]team{l.Teams, l.Queue} {
+		for i := range teams {
+			t := &teams[i]
+			switch {
+			case 2*t.Total >= 15*len(t.Players):
+				t.Strength = "Strong squad"
+			case 2*t.Total >= 9*len(t.Players):
+				t.Strength = "Solid squad"
+			default:
+				t.Strength = "Steady squad"
+			}
+			t.Total = 0
+			for j := range t.Players {
+				t.Players[j].Rank = 0
+			}
+		}
+	}
+	for i := range l.Bench {
+		l.Bench[i].Rank = 0
+	}
 }
 
 type lineup struct {

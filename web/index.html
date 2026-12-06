@@ -67,7 +67,7 @@
           <p class="lineup-note"><span data-icon="info"></span><span id="lineup-note">At least 4 players are needed to generate teams.</span></p>
           <button class="button primary generate" type="button" id="generate" disabled><span data-icon="bolt"></span><span id="generate-label">Generate teams</span><span class="generate-arrow" data-icon="arrow"></span></button>
           <p class="error" id="generate-error" role="alert" hidden></p>
-          <div class="rank-legend" aria-label="Power ranking: 1 lowest, 10 strongest">
+          <div id="rank-legend" class="rank-legend" aria-label="Power ranking: 1 lowest, 10 strongest" hidden>
             <span><strong>1</strong> Lowest</span>
             <span class="rank-ramp" aria-hidden="true"></span>
             <span><strong>10</strong> Strongest</span>
@@ -112,9 +112,15 @@
       <label for="player-name">Name</label>
       <input id="player-name" name="name" required autofocus autocomplete="off">
       <div id="phone-field"><label for="player-phone">Phone</label><input id="player-phone" name="phone" type="tel" required autocomplete="off" aria-describedby="phone-help"><p class="field-hint" id="phone-help">Enter at least 7 digits. Spaces and punctuation are fine.</p></div>
-      <label for="player-rank">Power ranking</label>
-      <input id="player-rank" name="rank" type="number" required min="1" max="10" step="1" aria-describedby="rank-help">
-      <p class="field-hint" id="rank-help">Use a whole number from 1 to 10. 10 is strongest.</p>
+      <div id="rank-field">
+        <label for="player-rank">Power ranking</label>
+        <input id="player-rank" name="rank" type="number" min="1" max="10" step="1" aria-describedby="rank-help">
+        <p class="field-hint" id="rank-help">Use a whole number from 1 to 10. 10 is strongest.</p>
+      </div>
+      <details id="portrait-field" class="portrait-field">
+        <summary><span id="portrait-preview"></span><span>Arcade portrait <small id="portrait-choice"></small></span></summary>
+        <div id="portrait-options" class="portrait-options" role="group" aria-label="Choose an arcade portrait"></div>
+      </details>
       <p id="editor-error" class="error" role="alert" hidden></p>
       <div class="dialog-actions"><button class="button secondary" id="editor-cancel" type="button">Cancel</button><button class="button primary" id="editor-submit" type="submit">Add player</button></div>
     </form>

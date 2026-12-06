@@ -295,7 +295,7 @@ APP_ENV=local DATABASE_URL='' APP_PASSWORD='' TEAM_BUILDER_PASSWORD='' \
 <p><code>Routes.Bare</code> registers a fixed list of paths for the files in <code>web/</code>. Go's <code>//go:embed web/*</code> includes the browser UI in the executable: the HTML, CSS, JavaScript, court art, sprite sheet, and fonts travel with the binary. <code>Routes.API</code> mounts the callback under Laravel Go's default <code>/api</code> prefix. <code>Routes.Health</code> is different: Laravel answers <code>/healthz</code> before middleware, so Cloud's probe needs no password. The health response doesn't query Postgres on each request.</p>
 </section>
 <section id="http"><h2>3. Follow a request through the SDK</h2>
-<p>The UI starts by fetching <code>GET /api/team-pool</code> (<code>web/app.js:143–159</code>). Both roles get player IDs, names, and ranks. Only the organizer gets <code>canManageRoster: true</code> and then fetches <code>GET /api/players</code>, which includes phone numbers. Hiding the roster tab makes the UI easier to use. The actual privacy boundary is on the server: organizer middleware gates the roster routes, and the team queries don't select the <code>phone</code> column.</p>
+<p>The UI starts by fetching <code>GET /api/team-pool</code>. Both roles get player IDs, names, and saved portraits. Only the organizer gets rankings and <code>canManageRoster: true</code> and then fetches <code>GET /api/players</code>, which includes phone numbers. The privacy boundary is on the server: organizer middleware gates the roster routes, and restricted responses omit rankings and exact totals.</p>
 <pre class="code-block" data-source="routes.go:15-24"><code>func apiRoutes(route *routing.Router, _ *config.Config) {
     route = route.Limits(web.Limits{Body: 32 &lt;&lt; 10, Uploads: 32 &lt;&lt; 10}).Timeout(15 * time.Second).Middleware(web.MiddlewareFunc(protectWrites))
     organizer := route.Middleware(web.MiddlewareFunc(organizerOnly))
@@ -321,29 +321,29 @@ APP_ENV=local DATABASE_URL='' APP_PASSWORD='' TEAM_BUILDER_PASSWORD='' \
 <figcaption class="figure-caption">Compare <strong>authentication</strong> (who you are) with <strong>authorization</strong> (what you can access). These are sample requests, not calls to a server.</figcaption>
 </figure>
 <p>Inside <code>createTeams</code>, <code>readJSON</code> decodes the body into a Go struct and rejects unknown fields. The handler checks attendance bounds and duplicate or invalid IDs, fetches the roster entries in one parameterized query, and restores the order supplied by the browser. A missing selection returns <code>409</code> so you can refresh the roster and try again. Then it validates and appends the guests, calls <code>balance</code>, and sends the result with <code>web.JSON</code>. Use the Network panel while clicking Generate to see the payload: <code>playerIds</code> and <code>guests</code> go in; <code>teams</code>, <code>queue</code>, <code>bench</code>, <code>teamSize</code>, and <code>court</code> come out.</p>
-<p class="source">Sources: <code>routes.go:26–59</code>, <code>api.go:27–54, 92–102, 143–192</code>, <code>web/app.js:402–425</code></p>
+<p class="source">Sources: <code>routes.go</code>, <code>api.go</code>, <code>web/app.js</code></p>
 </section>
 <section id="database"><h2>4. Store the roster, not the lineup</h2>
 <p>When <code>DATABASE_URL</code> is blank, <code>bootstrap.go</code> constructs a <code>sqlite:</code> URL from <code>SQLITE_PATH</code> and uses a one-connection pool. With a PostgreSQL URL it uses the Postgres driver and defaults to eight connections, adjustable with <code>DB_MAX_CONNECTIONS</code>. In production a PostgreSQL URL and an organizer password meeting the minimum length are mandatory. There's no silent fallback to a local file in production.</p>
-<p><code>app.Context(ctx)</code> gives startup code access to the framework's database connection. <code>ensureRoster</code> starts a transaction, chooses the ID definition for the dialect, and runs <code>CREATE TABLE IF NOT EXISTS players</code>. On Postgres it takes a transaction-scoped advisory lock first so concurrent app startups serialize this operation. This preserves an existing compatible table; it doesn't version the schema, alter columns, or migrate local roster data to Cloud.</p>
-<pre class="code-block" data-source="api.go:104-114"><code>func createPlayer(r *web.Request) *web.Response {
+<p><code>app.Context(ctx)</code> gives startup code access to the framework's database connection. <code>ensureRoster</code> creates the table if needed and adds the optional portrait column in place. On Postgres it takes a transaction-scoped advisory lock first so concurrent app startups serialize this operation. Existing rows are preserved, but local roster data isn't copied to Cloud.</p>
+<pre class="code-block" data-source="api.go:116-126"><code>func createPlayer(r *web.Request) *web.Response {
     p, invalid := readPlayer(r)
     if invalid != nil {
         return invalid
     }
-    out, err := db.From(r).SelectOne[player](r, `INSERT INTO players (name,phone,rank) VALUES (?,?,?) RETURNING id,name,phone,rank`, p.Name, p.Phone, p.Rank)
+    out, err := db.From(r).SelectOne[player](r, `INSERT INTO players (name,phone,rank,portrait) VALUES (?,?,?,?) RETURNING id,name,phone,rank,portrait`, p.Name, p.Phone, p.Rank, p.Portrait)
     if err != nil {
         return storeError(r, err)
     }
     return web.Created(out)
 }</code></pre>
-<p class="source">Source: <code>api.go:104–114</code></p>
+<p class="source">Source: <code>api.go:116–126</code></p>
 <p>Adding Alex takes the path above: <code>readPlayer</code> checks the data, <code>db.From(r)</code> gets the connection from the request, and <code>SelectOne[player]</code> scans the returned row into a typed struct. The SQL uses placeholders for values; the SDK adapts them to the driver. The response is <code>201 Created</code>, with the new ID in the JSON. Listing uses <code>Select[player]</code>; updates use a validated path ID and return the changed row; deletes use <code>RETURNING id</code> to distinguish a missing row and return <code>204 No Content</code> on success. This is typed SQL via the SDK, not an ORM model or a PHP database facade.</p>
-<p class="source">Sources: <code>bootstrap.go:34–55, 94–99</code>, <code>store.go:25–51</code>, <code>api.go:56–141</code></p>
+<p class="source">Sources: <code>bootstrap.go</code>, <code>store.go</code>, <code>api.go</code></p>
 </section>
 <section id="balance"><h2>5. Balance the starters</h2>
 <p><code>balance</code> in <code>teams.go</code> is plain Go: no HTTP, SQL, or Cloud dependency. It picks the largest even matchup up to 5-on-5 from the start of the attendance list. Two or three per side means half court; four or five means full court. The remaining attendees form waiting groups of five in order. Any leftovers go on the bench. With 16 attendees, that's ten starters, five in the queue, and one on the bench. Those queue groups aren't balanced by rank.</p>
-<pre class="code-block" data-source="teams.go:58-75"><code>    // Keep the first player on Team 1 to skip mirror-image splits.
+<pre class="code-block" data-source="teams.go:98-115"><code>    // Keep the first player on Team 1 to skip mirror-image splits.
     for mask := 1; mask &lt; 1&lt;&lt;len(active); mask += 2 {
         if bits.OnesCount(uint(mask)) != size {
             continue
@@ -361,7 +361,7 @@ APP_ENV=local DATABASE_URL='' APP_PASSWORD='' TEAM_BUILDER_PASSWORD='' \
             break
         }
     }</code></pre>
-<p class="source">Source: <code>teams.go:58–75</code></p>
+<p class="source">Source: <code>teams.go:98–115</code></p>
 <p>A bit in the mask marks who goes on Team 1. Keeping the first starter there removes mirror-image splits. For each equal-size split, the gap is <code>abs(total - 2*score)</code>, because Team 2 gets the rest of the points. The first minimum wins ties. The loop can stop early: an even total can split with zero gap, and an odd total can't do better than a gap of one.</p>
 <figure class="figure" id="fig-balance">
 <div class="figure-label" id="balance-label">Figure 3 · Three possible splits</div>
@@ -373,7 +373,7 @@ APP_ENV=local DATABASE_URL='' APP_PASSWORD='' TEAM_BUILDER_PASSWORD='' \
 <p class="figure-state" id="balance-status" role="status"></p>
 <figcaption class="figure-caption">Watch the <strong>best gap</strong> shrink over the three valid masks for the local exercise. The rank-9 player stays on Team 1.</figcaption>
 </figure>
-<p>Back in <code>web/app.js:402–455</code>, the browser ignores a result if the draft changed while the request was running, then assigns portrait sprites, renders the court, and lets you swap players across groups. Swaps recalculate the affected totals in JavaScript. Neither the lineup nor the guests are written to the database.</p>
+<p>In <code>web/app.js</code>, the browser ignores a result if the draft changed while the request was running, then renders each player with their saved or automatic portrait. Organizers see exact totals that update on swaps. A team-builder request balances using broad bands, gets squad labels instead of scores, and replaces affected labels with <strong>Adjusted lineup</strong> on swaps. Neither the lineup nor the guests are written to the database.</p>
 </section>
 <section id="cloud"><h2>6. Deploy the same app to Laravel Cloud</h2>
 <p>Use the <a href="https://laravel.com/cloud/docs/deploy-guides/laravel-go">Laravel Go deploy guide</a> alongside these repo-specific settings. The major difference between local and Cloud is where the roster lives: your workstation uses SQLite, while the deployed process uses the attached Postgres database. The embedded website and Go handlers stay the same.</p>

@@ -69,6 +69,9 @@ func readPlayer(r *web.Request) (p playerInput, invalid *web.Response) {
 	if msg := normalize(&p.Name, p.Rank); msg != "" {
 		return p, fail(422, msg)
 	}
+	if !validPortrait(p.Portrait) {
+		return p, fail(422, "Choose one of the available portraits or use Automatic.")
+	}
 	p.Phone = strings.TrimSpace(p.Phone)
 	digits := 0
 	for _, c := range p.Phone {
@@ -82,6 +85,10 @@ func readPlayer(r *web.Request) (p playerInput, invalid *web.Response) {
 	return p, nil
 }
 
+func validPortrait(p *int) bool {
+	return p == nil || (*p >= 0 && *p < portraitCount)
+}
+
 func listPlayers(r *web.Request) *web.Response {
 	p, err := players(r)
 	if err != nil {
@@ -91,14 +98,19 @@ func listPlayers(r *web.Request) *web.Response {
 }
 
 func teamPool(r *web.Request) *web.Response {
-	p, err := db.From(r).Select[teamPlayer](r, `SELECT id,name,rank FROM players ORDER BY lower(name),id`)
+	organizer := isOrganizer(r)
+	columns := "id,name,portrait"
+	if organizer {
+		columns += ",rank"
+	}
+	p, err := db.From(r).Select[teamPlayer](r, `SELECT `+columns+` FROM players ORDER BY lower(name),id`)
 	if err != nil {
 		return storeError(r, err)
 	}
 	return web.JSON(struct {
 		CanManageRoster bool         `json:"canManageRoster"`
 		Players         []teamPlayer `json:"players"`
-	}{isOrganizer(r), p})
+	}{organizer, p})
 }
 
 func createPlayer(r *web.Request) *web.Response {
@@ -106,7 +118,7 @@ func createPlayer(r *web.Request) *web.Response {
 	if invalid != nil {
 		return invalid
 	}
-	out, err := db.From(r).SelectOne[player](r, `INSERT INTO players (name,phone,rank) VALUES (?,?,?) RETURNING id,name,phone,rank`, p.Name, p.Phone, p.Rank)
+	out, err := db.From(r).SelectOne[player](r, `INSERT INTO players (name,phone,rank,portrait) VALUES (?,?,?,?) RETURNING id,name,phone,rank,portrait`, p.Name, p.Phone, p.Rank, p.Portrait)
 	if err != nil {
 		return storeError(r, err)
 	}
@@ -122,7 +134,7 @@ func updatePlayer(r *web.Request) *web.Response {
 	if invalid != nil {
 		return invalid
 	}
-	out, err := db.From(r).SelectOne[player](r, `UPDATE players SET name=?,phone=?,rank=? WHERE id=? RETURNING id,name,phone,rank`, p.Name, p.Phone, p.Rank, id)
+	out, err := db.From(r).SelectOne[player](r, `UPDATE players SET name=?,phone=?,rank=?,portrait=? WHERE id=? RETURNING id,name,phone,rank,portrait`, p.Name, p.Phone, p.Rank, p.Portrait, id)
 	if err != nil {
 		return storeError(r, err)
 	}
@@ -141,11 +153,13 @@ func deletePlayer(r *web.Request) *web.Response {
 }
 
 func createTeams(r *web.Request) *web.Response {
+	organizer := isOrganizer(r)
 	var input struct {
 		PlayerIDs []int64 `json:"playerIds"`
 		Guests    []struct {
-			Name string `json:"name"`
-			Rank int    `json:"rank"`
+			Name     string `json:"name"`
+			Rank     int    `json:"rank"`
+			Portrait *int   `json:"portrait"`
 		} `json:"guests"`
 	}
 	if invalid := readJSON(r, &input); invalid != nil {
@@ -167,7 +181,7 @@ func createTeams(r *web.Request) *web.Response {
 			}
 			seen[id] = true
 		}
-		matches, err := db.From(r).Select[teamPlayer](r, `SELECT id,name,rank FROM players WHERE id IN (?)`, db.In(input.PlayerIDs))
+		matches, err := db.From(r).Select[teamPlayer](r, `SELECT id,name,rank,portrait FROM players WHERE id IN (?)`, db.In(input.PlayerIDs))
 		if err != nil {
 			return storeError(r, err)
 		}
@@ -176,6 +190,9 @@ func createTeams(r *web.Request) *web.Response {
 		}
 		lookup := make(map[int64]teamPlayer, len(matches))
 		for _, p := range matches {
+			if !organizer {
+				p.Rank = privateWeight(p.Rank)
+			}
 			lookup[p.ID] = p
 		}
 		for _, id := range input.PlayerIDs {
@@ -183,10 +200,20 @@ func createTeams(r *web.Request) *web.Response {
 		}
 	}
 	for _, g := range input.Guests {
+		if !organizer {
+			g.Rank = typicalGuestWeight
+		}
 		if msg := normalize(&g.Name, g.Rank); msg != "" {
 			return fail(422, "Guest: "+msg)
 		}
-		selected = append(selected, teamPlayer{Name: g.Name, Rank: g.Rank, Guest: true})
+		if !validPortrait(g.Portrait) {
+			return fail(422, "Guest: choose one of the available portraits.")
+		}
+		selected = append(selected, teamPlayer{Name: g.Name, Rank: g.Rank, Guest: true, Portrait: g.Portrait})
 	}
-	return web.JSON(balance(selected))
+	result := balance(selected)
+	if !organizer {
+		result.hideScores()
+	}
+	return web.JSON(result)
 }

@@ -152,6 +152,16 @@ dialog::backdrop { background: #07051ed9; }
 dialog label { display: block; margin: 11px 0 5px; font-weight: 680; font-size: 14px; }
 dialog label small, .field-hint { color: var(--muted); font-weight: 500; font-size: 12px; }
 dialog input { width: 100%; min-height: 41px; padding: 8px 10px; background: var(--surface); border-radius: 0; border: 1px solid #6658a5; color: var(--text); }
+.portrait-field { margin-top: 14px; padding: 8px; border: 1px solid var(--line); background: var(--surface); }
+.portrait-field summary { display: flex; align-items: center; gap: 9px; cursor: pointer; font-size: 14px; }
+.portrait-field summary::after { content: '+'; margin-inline-start: auto; color: var(--accent); }
+.portrait-field[open] summary::after { content: '−'; }
+.portrait-field small { display: block; color: var(--muted); }
+.portrait-options { display: grid; grid-template-columns: repeat(auto-fill, minmax(36px, 1fr)); gap: 5px; margin-top: 8px; max-height: 168px; overflow: auto; padding: 4px; }
+.portrait-options label { position: relative; display: grid; place-items: center; margin: 0; padding: 3px; cursor: pointer; }
+.portrait-options input { min-height: 0; padding: 0; }
+.portrait-options label:has(:checked) { background: #34316b; box-shadow: inset 0 0 0 1px var(--accent); }
+.portrait-options label:has(:focus-visible) { outline: 2px solid var(--accent); outline-offset: 1px; }
 .field-hint { margin-top: 5px; }
 .dialog-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 19px; flex-wrap: wrap; }
 .error { color: #ffc4c4; font-size: 13px; margin-top: 9px; overflow-wrap: anywhere; }

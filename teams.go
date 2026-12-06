@@ -5,6 +5,7 @@ import "math/bits"
 const (
 	minPlayers  = 4
 	maxTeamSize = 5
+	maxPlayers  = 20
 )
 
 type teamPlayer struct {
@@ -21,6 +22,7 @@ type team struct {
 
 type lineup struct {
 	Teams    []team       `json:"teams"`
+	Queue    []team       `json:"queue"`
 	Bench    []teamPlayer `json:"bench"`
 	TeamSize int          `json:"teamSize"`
 	Court    string       `json:"court"`
@@ -34,7 +36,17 @@ func balance(attendees []teamPlayer) lineup {
 	}
 	size := min(maxTeamSize, len(attendees)/2)
 	active := attendees[:2*size]
-	result := lineup{Teams: make([]team, 2), Bench: append([]teamPlayer{}, attendees[len(active):]...), TeamSize: size, Court: "half"}
+	result := lineup{Teams: make([]team, 2), Queue: []team{}, TeamSize: size, Court: "half"}
+	waiting := attendees[len(active):]
+	for len(waiting) >= maxTeamSize {
+		queued := team{Players: append([]teamPlayer{}, waiting[:maxTeamSize]...)}
+		for _, p := range queued.Players {
+			queued.Total += p.Rank
+		}
+		result.Queue = append(result.Queue, queued)
+		waiting = waiting[maxTeamSize:]
+	}
+	result.Bench = append([]teamPlayer{}, waiting...)
 	if size >= 4 {
 		result.Court = "full"
 	}

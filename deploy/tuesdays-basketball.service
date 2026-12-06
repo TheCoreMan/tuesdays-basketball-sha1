@@ -1,5 +1,5 @@
 [Unit]
-Description=Tuesday Basketball
+Description=Sunnyvale Tuesday Basketball
 After=network.target
 
 [Service]

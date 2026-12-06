@@ -155,8 +155,8 @@ func createTeams(r *web.Request) *web.Response {
 	if count < minPlayers {
 		return fail(422, "Select at least four players to generate teams.")
 	}
-	if count > 100 {
-		return fail(422, "Select no more than 100 players and guests.")
+	if count > maxPlayers {
+		return fail(422, "Select no more than 20 players and guests.")
 	}
 	selected := make([]teamPlayer, 0, count)
 	if len(input.PlayerIDs) > 0 {

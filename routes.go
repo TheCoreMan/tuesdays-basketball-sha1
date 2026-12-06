@@ -49,7 +49,7 @@ func accountAccess(user, password, teamUser, teamPassword string) web.Middleware
 			organizer = ok && password != "" && subtle.ConstantTimeCompare(uh[:], userHash[:])&subtle.ConstantTimeCompare(ph[:], passHash[:]) == 1
 			teamBuilder := ok && teamPassword != "" && subtle.ConstantTimeCompare(uh[:], teamUserHash[:])&subtle.ConstantTimeCompare(ph[:], teamPassHash[:]) == 1
 			if !organizer && !teamBuilder {
-				res = web.Text("Sign in to continue\n").WithStatus(http.StatusUnauthorized).WithHeader("WWW-Authenticate", `Basic realm="Tuesday Basketball", charset="UTF-8"`)
+				res = web.Text("Sign in to continue\n").WithStatus(http.StatusUnauthorized).WithHeader("WWW-Authenticate", `Basic realm="Sunnyvale Tuesday Basketball", charset="UTF-8"`)
 			}
 		}
 		if res == nil {

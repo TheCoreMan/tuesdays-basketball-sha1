@@ -138,11 +138,11 @@ func testRoster(t *testing.T, path, dsn string) {
 	request("HEAD", "/healthz", nil, 200, false)
 	request("GET", "/", nil, 401, false)
 	page := request("GET", "/", nil, 200, true)
-	if !strings.Contains(page.Body.String(), "ARCADE EDITION") || page.Header().Get("Cache-Control") != "no-store" {
+	if !strings.Contains(page.Body.String(), "Sunnyvale Tuesday Basketball") || !strings.Contains(page.Body.String(), "ARCADE EDITION") || page.Header().Get("Cache-Control") != "no-store" {
 		t.Fatal("arcade page or security headers missing")
 	}
 	request("GET", "/fonts/anton.woff2", nil, 200, true)
-	if icon := request("GET", "/favicon.svg", nil, 200, true); !strings.Contains(icon.Body.String(), "🏀") || !strings.Contains(icon.Header().Get("Content-Type"), "image/svg+xml") {
+	if icon := request("GET", "/favicon.svg", nil, 200, true); !strings.Contains(icon.Body.String(), "<title>Sunnyvale basketball</title>") || !strings.Contains(icon.Header().Get("Content-Type"), "image/svg+xml") {
 		t.Fatal("basketball favicon missing")
 	}
 	request("GET", "/fonts/", nil, 404, true)
@@ -162,7 +162,7 @@ func testRoster(t *testing.T, path, dsn string) {
 		t.Fatalf("unexpected players: %+v (%v)", listed, err)
 	}
 	var result lineup
-	guests := make([]map[string]any, 11)
+	guests := make([]map[string]any, maxPlayers)
 	for i := range guests {
 		guests[i] = map[string]any{"name": fmt.Sprint("Guest ", i+1), "rank": i%10 + 1}
 	}
@@ -170,7 +170,11 @@ func testRoster(t *testing.T, path, dsn string) {
 	if w := request("POST", "/api/teams", map[string]any{"playerIds": []int64{p.ID}, "guests": guests[:2]}, 422, true); !strings.Contains(w.Body.String(), "at least four") {
 		t.Fatal("missing minimum player error")
 	}
-	response := request("POST", "/api/teams", map[string]any{"playerIds": []int64{p.ID}, "guests": guests}, 200, true)
+	if w := request("POST", "/api/teams", map[string]any{"playerIds": []int64{p.ID}, "guests": guests}, 422, true); !strings.Contains(w.Body.String(), "no more than 20") {
+		t.Fatal("missing maximum player error")
+	}
+	request("POST", "/api/teams", map[string]any{"playerIds": []int64{p.ID}, "guests": guests[:maxPlayers-1]}, 200, true)
+	response := request("POST", "/api/teams", map[string]any{"playerIds": []int64{p.ID}, "guests": guests[:11]}, 200, true)
 	if strings.Contains(response.Body.String(), p.Phone) {
 		t.Fatal("phone number leaked into lineup")
 	}
@@ -212,7 +216,7 @@ func testRoster(t *testing.T, path, dsn string) {
 
 func TestBalance(t *testing.T) {
 	rng := rand.New(rand.NewSource(42))
-	for n := 0; n <= 100; n++ {
+	for n := 0; n <= maxPlayers; n++ {
 		players := make([]teamPlayer, n)
 		for i := range players {
 			players[i] = teamPlayer{ID: int64(i + 1), Rank: 1 + rng.Intn(10)}
@@ -229,7 +233,8 @@ func TestBalance(t *testing.T) {
 		if n >= 8 {
 			court = "full"
 		}
-		if len(out.Teams) != 2 || len(out.Bench) != n-2*size || out.TeamSize != size || out.Court != court {
+		waiting := n - 2*size
+		if len(out.Teams) != 2 || len(out.Queue) != waiting/5 || len(out.Bench) != waiting%5 || out.TeamSize != size || out.Court != court {
 			t.Fatalf("%d attendees: wrong team or bench count", n)
 		}
 		seen := map[int64]bool{}
@@ -249,8 +254,26 @@ func TestBalance(t *testing.T) {
 				t.Fatalf("%d attendees: power total is %d, want %d", n, team.Total, total)
 			}
 		}
+		next := 2 * size
+		for _, queued := range out.Queue {
+			if len(queued.Players) != 5 {
+				t.Fatalf("%d attendees: queued team has %d players", n, len(queued.Players))
+			}
+			total := 0
+			for _, p := range queued.Players {
+				if p != players[next] || seen[p.ID] {
+					t.Fatalf("%d attendees: incorrect queued player", n)
+				}
+				seen[p.ID] = true
+				total += p.Rank
+				next++
+			}
+			if queued.Total != total {
+				t.Fatalf("%d attendees: queued team total is %d, want %d", n, queued.Total, total)
+			}
+		}
 		for i, p := range out.Bench {
-			if seen[p.ID] || p != players[2*size+i] {
+			if seen[p.ID] || p != players[next+i] {
 				t.Fatalf("%d attendees: incorrect bench player", n)
 			}
 		}

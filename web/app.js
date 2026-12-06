@@ -40,13 +40,15 @@ function avatar(sprite) {
 }
 function assignLineupPortraits(result) {
   const deck = shufflePortraits();
-  // Deal to starters first, then the bench. Never recycle a sprite in a lineup.
-  [...result.teams.flatMap(team => team.players), ...result.bench]
-    .forEach((player, index) => { player.sprite = deck[index]; });
+  // Deal to starters first, then the queue and bench.
+  const players = [...result.teams, ...result.queue].flatMap(team => team.players).concat(result.bench);
+  players.forEach((player, index) => { player.sprite = deck[index]; });
 }
 const sizeLabel = size => `${size}×${size}`;
 const courtLabel = court => court === 'half' ? 'Half court' : 'Full court';
 const rankBand = rank => Number.isInteger(rank) && rank >= 1 && rank <= 10 ? rank : '';
+const maxPlayers = 20;
+const attendance = () => state.selected.length + state.guests.length;
 const ann = message => text('announcement', message);
 const errorAt = (id, message = '') => { byId(id).textContent = message; byId(id).hidden = !message; };
 
@@ -133,6 +135,7 @@ function renderOrder() {
   byId('pool-roster').querySelectorAll('input').forEach(input => {
     const position = order.get(Number(input.value));
     input.checked = Boolean(position);
+    input.disabled = !position && attendance() >= maxPlayers;
     input.parentElement.querySelector('.order').textContent = position ? `#${position}` : '';
   });
 }
@@ -164,20 +167,25 @@ function renderGuests() {
 }
 
 function renderSummary() {
-  const players = state.selected.length + state.guests.length;
-  const eligible = players >= 4;
+  const players = attendance();
+  const eligible = players >= 4 && players <= maxPlayers;
   const teamSize = Math.min(Math.floor(players / 2), 5);
   const bench = eligible ? players - 2 * teamSize : 0;
   text('pool-count', `${state.selected.length} selected`);
+  const queued = Math.floor(bench / 5);
+  const waiting = bench % 5;
   text('stat-players', players);
-  text('stat-teams', eligible ? 2 : 0);
-  text('stat-bench', bench);
+  text('stat-teams', eligible ? 2 + queued : 0);
+  text('stat-bench', waiting);
+  byId('add-guest').disabled = players >= maxPlayers;
   byId('lineup-format').hidden = !eligible;
   if (eligible) {
     text('lineup-size', sizeLabel(teamSize));
     text('lineup-court', courtLabel(teamSize < 4 ? 'half' : 'full'));
   }
-  text('lineup-note', !eligible ? 'At least 4 players are needed to generate teams.'
+  text('lineup-note', players > maxPlayers ? 'Remove players to get back to the 20-player limit.'
+    : !eligible ? 'At least 4 players are needed to generate teams.'
+    : queued ? `${queued === 1 ? 'One team has' : 'Two teams have'} next.${waiting ? ` ${waiting} ${waiting === 1 ? 'player is' : 'players are'} on the bench.` : ''}${players === maxPlayers ? ' Evening limit reached.' : ''}`
     : bench > 0 ? `${bench} ${bench === 1 ? 'player starts' : 'players start'} on the bench. You can swap after generating.`
     : 'Everyone fits on a team. You can swap after generating.');
   byId('generate').disabled = !eligible || state.generating;
@@ -199,6 +207,10 @@ function draftChanged() {
 byId('pool-roster').addEventListener('change', event => {
   if (!event.target.matches('input[type=checkbox]')) return;
   const id = Number(event.target.value);
+  if (event.target.checked && attendance() >= maxPlayers) {
+    event.target.checked = false;
+    return;
+  }
   if (event.target.checked) state.selected.push(id);
   else state.selected = state.selected.filter(selected => selected !== id);
   draftChanged();
@@ -265,6 +277,10 @@ editorForm.addEventListener('submit', async event => {
   }
   const rank = byId('player-rank').valueAsNumber;
   if (mode === 'guest') {
+    if (attendance() >= maxPlayers) {
+      errorAt('editor-error', 'You can select up to 20 players and guests.');
+      return;
+    }
     state.guests.push({ key: state.nextGuestId++, name, rank });
     renderGuests();
     draftChanged();
@@ -342,8 +358,9 @@ byId('delete-confirm').addEventListener('click', async () => {
   }
 });
 
-const teamName = index => index === -1 ? 'Bench' : `Team ${index + 1}`;
-const group = index => index === -1 ? state.result.bench : state.result.teams[index].players;
+const teamName = index => index === -1 ? 'Bench' : index === 2 ? 'Up next' : index === 3 ? 'On deck' : `Team ${index + 1}`;
+const resultTeam = index => index < 2 ? state.result.teams[index] : state.result.queue[index - 2];
+const group = index => index === -1 ? state.result.bench : resultTeam(index).players;
 const sameSlot = (a, b) => a?.team === b?.team && a?.position === b?.position;
 
 // The same basket end is reflected for the opposite end of the full court.
@@ -360,12 +377,12 @@ const basketEnd = end => `<svg class="basket-end basket-${end}" viewBox="0 0 400
 </svg>`;
 
 function renderResults(focusSlot) {
-  const { teams, bench, teamSize, court } = state.result;
+  const { teams, queue, bench, teamSize, court } = state.result;
   const half = court === 'half';
-  text('swap-help', `To swap, select one player, then a player on ${bench.length ? 'the other team or the bench' : 'the other team'}.`);
+  text('swap-help', 'To swap, select a player, then a player in a different group.');
   byId('swap-bar').hidden = !state.swap;
   if (state.swap) text('swap-status', `Selected: ${group(state.swap.team)[state.swap.position].name} · ${teamName(state.swap.team)}. Choose a player in another group.`);
-  const card = (players, index, total) => `<article class="result-card ${index === -1 ? 'bench-card' : `court-team court-team-${index + 1}`}" aria-labelledby="group-${index}">
+  const card = (players, index, total) => `<article class="result-card ${index === -1 ? 'bench-card' : index >= 2 ? 'queue-card' : `court-team court-team-${index + 1}`}" aria-labelledby="group-${index}">
     <header><h3 id="group-${index}">${teamName(index)}</h3><span class="pill">${index === -1 ? `${players.length} ${players.length === 1 ? 'player' : 'players'}` : `${total} total power`}</span></header>
     ${players.length ? `<ul>${players.map((p, position) => `<li><button type="button" class="result-player" data-rank="${rankBand(p.rank)}" data-team="${index}" data-position="${position}" aria-pressed="${sameSlot(state.swap, { team: index, position })}" aria-describedby="swap-help">
       ${avatar(p.sprite)}<span class="result-person"><span class="player-name">${escapeHTML(p.name)}</span>${p.guest ? '<span class="guest-badge">Guest</span>' : ''}</span>${power(p.rank)}<span class="sr-only">, ${teamName(index)}</span>
@@ -377,13 +394,13 @@ function renderResults(focusSlot) {
       <div class="court-markings" aria-hidden="true"><span class="court-center"></span>${basketEnd('start')}${half ? '' : basketEnd('finish')}</div>
       ${teams.map((team, index) => card(team.players, index, team.total)).join('')}
     </div>
-  </section>${card(bench, -1)}`;
+  </section>${queue.map((team, i) => card(team.players, i + 2, team.total)).join('')}${card(bench, -1)}`;
   byId('results').hidden = false;
   if (focusSlot) byId('result-cards').querySelector(`[data-team="${focusSlot.team}"][data-position="${focusSlot.position}"]`)?.focus();
 }
 
 byId('generate').addEventListener('click', async () => {
-  if (state.generating || state.selected.length + state.guests.length < 4) return;
+  if (state.generating || attendance() < 4 || attendance() > maxPlayers) return;
   const revision = state.revision;
   state.generating = true;
   errorAt('generate-error');
@@ -398,7 +415,7 @@ byId('generate').addEventListener('click', async () => {
     state.swap = null;
     renderResults();
     if (!byId('create-view').hidden && [document.body, byId('generate')].includes(document.activeElement)) byId('results-title').focus();
-    ann(`${sizeLabel(result.teamSize)} ${courtLabel(result.court).toLowerCase()} teams generated. ${result.bench.length} on the bench.`);
+    ann(`${sizeLabel(result.teamSize)} ${courtLabel(result.court).toLowerCase()} teams generated. ${result.queue.length} waiting teams and ${result.bench.length} on the bench.`);
   } catch (error) {
     if (revision === state.revision) errorAt('generate-error', error.message);
   } finally {
@@ -424,10 +441,15 @@ byId('result-cards').addEventListener('click', event => {
     const first = origin[from.position];
     const second = target[slot.position];
     [origin[from.position], target[slot.position]] = [second, first];
-    for (const team of state.result.teams) team.total = team.players.reduce((total, p) => total + p.rank, 0);
+    for (const index of [from.team, slot.team]) {
+      if (index !== -1) {
+        const team = resultTeam(index);
+        team.total = team.players.reduce((total, p) => total + p.rank, 0);
+      }
+    }
     state.swap = null;
     renderResults(slot);
-    const totals = [from.team, slot.team].filter(index => index !== -1).map(index => `${teamName(index)} has ${state.result.teams[index].total} total power.`).join(' ');
+    const totals = [from.team, slot.team].filter(index => index !== -1).map(index => `${teamName(index)}: ${resultTeam(index).total} total power.`).join(' ');
     ann(`Swapped ${first.name} and ${second.name}. ${totals}`);
   }
 });

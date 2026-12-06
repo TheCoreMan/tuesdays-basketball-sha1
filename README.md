@@ -1,4 +1,4 @@
-# Tuesday Basketball
+# Sunnyvale Tuesday Basketball
 
 A small Laravel Go web app for managing a pickup basketball roster and building balanced pickup matchups. The frontend is embedded in the Go binary; no npm install or frontend build is needed.
 
@@ -14,10 +14,10 @@ Open `http://localhost:8000`. The roster is saved to `basketball.db` by default.
 
 1. Add roster players with a name, phone number, and a power ranking from 1 (lowest) to 10 (strongest).
 2. Pick attendees and add any one-time guests. Guests are not added to the roster.
-3. Generate the lineup. At least four players are required. The app makes the largest even matchup up to 5x5: 2x2 and 3x3 use half court; 4x4 and 5x5 use full court. Extra players start on the bench (roster players in selection order, then guests in add order). For 12 attendees the result is 5x5 with two on the bench.
+3. Generate the lineup. At least four players are required. The app makes the largest even matchup up to 5x5: 2x2 and 3x3 use half court; 4x4 and 5x5 use full court. Up to 20 players and guests can attend. After the starters, each complete group of five gets a place in the queue and a power total; any leftovers are on the bench. Queue order follows roster selection order, then guests in add order.
 4. Swap players between teams or with the bench to make adjustments. Power totals update after each swap. Lineups live in the current page and aren't saved to the database.
 
-The app finds the smallest possible power gap for the initial starters. The court and bench deal random portrait sprites without repeats. Portraits follow players when they swap. If the sprite sheet runs out, the remaining bench players use a generic icon.
+The app finds the smallest possible power gap for the initial starters. The court, queue, and bench deal random portrait sprites without repeats. Portraits follow players when they swap.
 
 Portrait sprites: NBA Jam (SNES), from the supplied sprite sheet ripped by MATRESS87.
 

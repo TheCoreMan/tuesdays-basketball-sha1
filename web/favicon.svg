@@ -1,3 +1,13 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <text x="32" y="49" text-anchor="middle" font-size="52" font-family="Apple Color Emoji, Segoe UI Emoji, Noto Color Emoji, sans-serif">🏀</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" shape-rendering="crispEdges">
+  <title>Sunnyvale basketball</title>
+  <defs><clipPath id="ball"><path d="M23 6h18v3h8v4h5v6h4v8h3v13h-3v8h-4v6h-6v4h-8v3H24v-3h-8v-4h-6v-6H6v-8H3V27h3v-8h4v-6h5V9h8z"/></clipPath></defs>
+  <path fill="#170d32" d="M22 2h20v4h9v4h7v7h4v8h2v17h-2v8h-4v7h-7v4h-9v3H22v-3h-9v-4H6v-7H2v-8H0V25h2v-8h4v-7h7V6h9z"/>
+  <g clip-path="url(#ball)">
+    <path fill="#ffad38" d="M0 0h64v64H0z"/>
+    <path fill="#fff19a" d="M29 6h6l-3 27zM19 6h6l7 27zM10 12l5-5 17 26zM4 20l4-5 24 18zM2 30v-6l30 9zM39 6h6L32 33zM49 7l5 5-22 21zM56 15l4 5-28 13zM62 24v6l-30 3z"/>
+    <path fill="#74d059" d="M0 34h17v3h8v3h7v-3h8v-3h24v30H0z"/>
+    <path fill="#359d64" d="M0 45h20v3h12v3h10v-3h22v16H0z"/>
+    <path fill="#211337" d="M30 39h4v25h-4zM0 39h17v3H0zm46 0h18v3H46zM14 43h5v4h-5zm31 0h5v4h-5zM10 48h5v4h-5zm39 0h5v4h-5zM6 53h5v4H6zm47 0h5v4h-5z"/>
+    <path d="M0 34h18v3h8v3h6v-3h8v-3h24" fill="none" stroke="#211337" stroke-width="3"/>
+  </g>
 </svg>

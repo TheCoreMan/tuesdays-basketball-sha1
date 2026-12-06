@@ -67,7 +67,8 @@ func TestTeamBuilderPermissions(t *testing.T) {
 		{"POST", "/api/players", "deni", "guest-test", `{}`, 403},
 		{"PUT", "/api/players/1", "deni", "guest-test", `{}`, 403},
 		{"DELETE", "/api/players/1", "deni", "guest-test", "", 403},
-		{"POST", "/api/teams", "deni", "guest-test", `{"playerIds":[1]}`, 200},
+		{"POST", "/api/teams", "deni", "guest-test", `{"playerIds":[1]}`, 422},
+		{"POST", "/api/teams", "deni", "guest-test", `{"playerIds":[1],"guests":[{"name":"A","rank":5},{"name":"B","rank":5},{"name":"C","rank":5}]}`, 200},
 		{"GET", "/api/team-pool", "organizer", "organizer-test-password", "", 200},
 		{"GET", "/api/players", "organizer", "organizer-test-password", "", 200},
 	} {
@@ -165,12 +166,15 @@ func testRoster(t *testing.T, path, dsn string) {
 	for i := range guests {
 		guests[i] = map[string]any{"name": fmt.Sprint("Guest ", i+1), "rank": i%10 + 1}
 	}
-	request("POST", "/api/teams", map[string]any{"playerIds": []int64{p.ID, p.ID}}, 422, true)
+	request("POST", "/api/teams", map[string]any{"playerIds": []int64{p.ID, p.ID}, "guests": guests[:2]}, 422, true)
+	if w := request("POST", "/api/teams", map[string]any{"playerIds": []int64{p.ID}, "guests": guests[:2]}, 422, true); !strings.Contains(w.Body.String(), "at least four") {
+		t.Fatal("missing minimum player error")
+	}
 	response := request("POST", "/api/teams", map[string]any{"playerIds": []int64{p.ID}, "guests": guests}, 200, true)
 	if strings.Contains(response.Body.String(), p.Phone) {
 		t.Fatal("phone number leaked into lineup")
 	}
-	if err := json.Unmarshal(response.Body.Bytes(), &result); err != nil || len(result.Teams) != 2 || len(result.Bench) != 2 {
+	if err := json.Unmarshal(response.Body.Bytes(), &result); err != nil || len(result.Teams) != 2 || len(result.Bench) != 2 || result.TeamSize != 5 || result.Court != "full" {
 		t.Fatalf("unexpected lineup: %+v (%v)", result, err)
 	}
 	for _, b := range result.Bench {
@@ -193,7 +197,7 @@ func testRoster(t *testing.T, path, dsn string) {
 		}
 	}
 	request("DELETE", endpoint, nil, 204, true)
-	request("POST", "/api/teams", map[string]any{"playerIds": []int64{p.ID}}, 409, true)
+	request("POST", "/api/teams", map[string]any{"playerIds": []int64{p.ID}, "guests": guests[:3]}, 409, true)
 	request("DELETE", endpoint, nil, 404, true)
 	r := httptest.NewRequest(http.MethodPost, "/api/teams", strings.NewReader(`{}`))
 	r.SetBasicAuth("organizer", "some-test-password")
@@ -214,13 +218,24 @@ func TestBalance(t *testing.T) {
 			players[i] = teamPlayer{ID: int64(i + 1), Rank: 1 + rng.Intn(10)}
 		}
 		out := balance(players)
-		if len(out.Teams) != n/5 || len(out.Bench) != n%5 {
+		if n < 4 {
+			if len(out.Teams) != 0 || out.TeamSize != 0 {
+				t.Fatalf("%d attendees: unexpectedly generated a game", n)
+			}
+			continue
+		}
+		size := min(5, n/2)
+		court := "half"
+		if n >= 8 {
+			court = "full"
+		}
+		if len(out.Teams) != 2 || len(out.Bench) != n-2*size || out.TeamSize != size || out.Court != court {
 			t.Fatalf("%d attendees: wrong team or bench count", n)
 		}
 		seen := map[int64]bool{}
 		for _, team := range out.Teams {
 			total := 0
-			if len(team.Players) != 5 {
+			if len(team.Players) != size {
 				t.Fatalf("%d attendees: team has %d players", n, len(team.Players))
 			}
 			for _, p := range team.Players {
@@ -235,8 +250,26 @@ func TestBalance(t *testing.T) {
 			}
 		}
 		for i, p := range out.Bench {
-			if seen[p.ID] || p != players[n/5*5+i] {
+			if seen[p.ID] || p != players[2*size+i] {
 				t.Fatalf("%d attendees: incorrect bench player", n)
+			}
+		}
+		// Independently compute reachable power totals for exactly size starters.
+		var reachable [6][51]bool
+		reachable[0][0] = true
+		total := 0
+		for _, p := range players[:2*size] {
+			total += p.Rank
+			for k := size; k > 0; k-- {
+				for score := p.Rank; score <= size*10; score++ {
+					reachable[k][score] = reachable[k][score] || reachable[k-1][score-p.Rank]
+				}
+			}
+		}
+		gap := abs(out.Teams[0].Total - out.Teams[1].Total)
+		for score, possible := range reachable[size] {
+			if possible && abs(total-2*score) < gap {
+				t.Fatalf("%d attendees: gap %d is not optimal", n, gap)
 			}
 		}
 	}

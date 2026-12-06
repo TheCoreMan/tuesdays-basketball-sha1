@@ -1,6 +1,6 @@
 # Tuesday Basketball
 
-A small Laravel Go web app for managing a pickup basketball roster and building balanced five-person teams. The frontend is embedded in the Go binary; no npm install or frontend build is needed.
+A small Laravel Go web app for managing a pickup basketball roster and building balanced pickup matchups. The frontend is embedded in the Go binary; no npm install or frontend build is needed.
 
 ## Run locally
 
@@ -14,10 +14,12 @@ Open `http://localhost:8000`. The roster is saved to `basketball.db` by default.
 
 1. Add roster players with a name, phone number, and a power ranking from 1 (lowest) to 10 (strongest).
 2. Pick attendees and add any one-time guests. Guests are not added to the roster.
-3. Generate the lineup. The app makes as many complete five-person teams as possible. Overflow starts on the bench (roster players in selection order, then guests in add order). For 12 attendees the result is two teams of five and two on the bench.
+3. Generate the lineup. At least four players are required. The app makes the largest even matchup up to 5x5: 2x2 and 3x3 use half court; 4x4 and 5x5 use full court. Extra players start on the bench (roster players in selection order, then guests in add order). For 12 attendees the result is 5x5 with two on the bench.
 4. Swap players between teams or with the bench to make adjustments. Power totals update after each swap. Lineups live in the current page and aren't saved to the database.
 
-For two teams, the app finds the smallest possible power gap for the ten initial starters. With more teams it uses a greedy assignment followed by improving swaps.
+The app finds the smallest possible power gap for the initial starters. The court and bench deal random portrait sprites without repeats. Portraits follow players when they swap. If the sprite sheet runs out, the remaining bench players use a generic icon.
+
+Portrait sprites: NBA Jam (SNES), from the supplied sprite sheet ripped by MATRESS87.
 
 To enable a separate team-builder login, set `TEAM_BUILDER_PASSWORD` in the environment. Its username defaults to `deni` and can be overridden with `TEAM_BUILDER_USER`. This login can see player names and rankings and generate teams. It cannot see phone numbers or manage the roster. Use a unique password and never commit it to Git.
 

@@ -16,7 +16,36 @@ const icon = name => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
 const byId = id => document.getElementById(id);
 const text = (id, value) => { byId(id).textContent = value; };
 const escapeHTML = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
-const power = rank => `<span class="power" aria-label="Power ranking: ${escapeHTML(rank)}">${escapeHTML(rank)}</span>`;
+const power = rank => `<span class="power"><span class="sr-only">Power ranking: </span>${escapeHTML(rank)}</span>`;
+// The atlas contains four rows of 16 portraits, then two more.
+function shufflePortraits() {
+  const deck = Array.from({ length: 66 }, (_, i) => i);
+  for (let i = deck.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [deck[i], deck[j]] = [deck[j], deck[i]];
+  }
+  return deck;
+}
+const poolDeck = shufflePortraits();
+const poolPortraits = new Map();
+function poolAvatar(key) {
+  if (!poolPortraits.has(key)) poolPortraits.set(key, poolDeck[poolPortraits.size % poolDeck.length]);
+  return avatar(poolPortraits.get(key));
+}
+function avatar(sprite) {
+  if (sprite == null) return `<span class="avatar" aria-hidden="true">${icon('users')}</span>`;
+  const x = (sprite % 16) * 49;
+  const y = Math.floor(sprite / 16) * 53;
+  return `<span class="avatar" data-sprite="${sprite}" aria-hidden="true"><svg viewBox="${x} ${y + 2} 48 48" focusable="false"><image href="/portraits.png" width="783" height="265"/></svg></span>`;
+}
+function assignLineupPortraits(result) {
+  const deck = shufflePortraits();
+  // Deal to starters first, then the bench. Never recycle a sprite in a lineup.
+  [...result.teams.flatMap(team => team.players), ...result.bench]
+    .forEach((player, index) => { player.sprite = deck[index]; });
+}
+const sizeLabel = size => `${size}×${size}`;
+const courtLabel = court => court === 'half' ? 'Half court' : 'Full court';
 const rankBand = rank => Number.isInteger(rank) && rank >= 1 && rank <= 10 ? rank : '';
 const ann = message => text('announcement', message);
 const errorAt = (id, message = '') => { byId(id).textContent = message; byId(id).hidden = !message; };
@@ -88,10 +117,10 @@ function renderRoster() {
   }
   pool.innerHTML = `<ul class="player-list">${state.players.map(p => `<li><label class="pick" data-rank="${rankBand(p.rank)}">
     <input type="checkbox" value="${p.id}" ${state.selected.includes(p.id) ? 'checked' : ''}>
-    <span class="player-name">${escapeHTML(p.name)}</span><span aria-hidden="true" class="order"></span>${power(p.rank)}
+    ${poolAvatar(`player:${p.id}`)}<span class="player-name">${escapeHTML(p.name)}</span><span aria-hidden="true" class="order"></span>${power(p.rank)}
   </label></li>`).join('')}</ul>`;
   roster.innerHTML = state.canManageRoster ? `<ul class="roster-list">${state.players.map(p => `<li data-rank="${rankBand(p.rank)}">
-    <div class="roster-person"><p class="player-name">${escapeHTML(p.name)}</p><p>${escapeHTML(p.phone) || 'No phone number'}</p></div>
+    ${poolAvatar(`player:${p.id}`)}<div class="roster-person"><p class="player-name">${escapeHTML(p.name)}</p><p>${escapeHTML(p.phone) || 'No phone number'}</p></div>
     ${power(p.rank)}<div class="row-actions">
     <button type="button" class="icon-button" data-edit="${p.id}" aria-label="Edit ${escapeHTML(p.name)}" title="Edit player">${icon('edit')}</button>
     <button type="button" class="icon-button remove" data-delete="${p.id}" aria-label="Delete ${escapeHTML(p.name)}" title="Delete player">${icon('trash')}</button>
@@ -129,25 +158,29 @@ async function loadRoster() {
 function renderGuests() {
   const list = byId('guest-list');
   list.hidden = !state.guests.length;
-  list.innerHTML = state.guests.map(g => `<li data-rank="${rankBand(g.rank)}"><span class="player-name">${escapeHTML(g.name)}</span>${power(g.rank)}
+  list.innerHTML = state.guests.map(g => `<li data-rank="${rankBand(g.rank)}">${poolAvatar(`guest:${g.key}`)}<span class="player-name">${escapeHTML(g.name)}</span>${power(g.rank)}
     <button type="button" class="icon-button remove" data-guest="${g.key}" aria-label="Remove guest ${escapeHTML(g.name)}" title="Remove guest">${icon('close')}</button>
   </li>`).join('');
 }
 
 function renderSummary() {
   const players = state.selected.length + state.guests.length;
-  const teams = Math.floor(players / 5);
-  const bench = players % 5;
+  const eligible = players >= 4;
+  const teamSize = Math.min(Math.floor(players / 2), 5);
+  const bench = eligible ? players - 2 * teamSize : 0;
   text('pool-count', `${state.selected.length} selected`);
   text('stat-players', players);
-  text('stat-teams', teams);
+  text('stat-teams', eligible ? 2 : 0);
   text('stat-bench', bench);
-  text('lineup-note', players === 0 ? 'Add players to get started. Only complete five-player teams are made.'
-    : teams === 0 ? `Add ${5 - players} more for a team of five, or generate to see the bench.`
+  byId('lineup-format').hidden = !eligible;
+  if (eligible) {
+    text('lineup-size', sizeLabel(teamSize));
+    text('lineup-court', courtLabel(teamSize < 4 ? 'half' : 'full'));
+  }
+  text('lineup-note', !eligible ? 'At least 4 players are needed to generate teams.'
     : bench > 0 ? `${bench} ${bench === 1 ? 'player starts' : 'players start'} on the bench. You can swap after generating.`
-    : teams === 1 ? 'Everyone fits on one team of five.'
     : 'Everyone fits on a team. You can swap after generating.');
-  byId('generate').disabled = !players || state.generating;
+  byId('generate').disabled = !eligible || state.generating;
   text('generate-label', state.generating ? 'Generating…' : state.result ? 'Regenerate teams' : 'Generate teams');
 }
 
@@ -312,26 +345,45 @@ byId('delete-confirm').addEventListener('click', async () => {
 const teamName = index => index === -1 ? 'Bench' : `Team ${index + 1}`;
 const group = index => index === -1 ? state.result.bench : state.result.teams[index].players;
 const sameSlot = (a, b) => a?.team === b?.team && a?.position === b?.position;
+
+// The same basket end is reflected for the opposite end of the full court.
+const basketEnd = end => `<svg class="basket-end basket-${end}" viewBox="0 0 400 190" aria-hidden="true" focusable="false">
+  <g class="court-lines">
+    <path class="court-key" d="M151 0v103h98V0Z"/>
+    <path d="M151 103a49 49 0 0 0 98 0"/>
+    <path d="M151 103a49 49 0 0 1 98 0" stroke-dasharray="4 6"/>
+    <path d="M49 0v33a151 137 0 0 0 302 0V0"/>
+    <path d="M179 33a21 21 0 0 0 42 0"/>
+    <path class="backboard" d="M181 20h38"/>
+    <path class="court-rim" d="M200 20v4"/><circle class="court-rim" cx="200" cy="32" r="8"/>
+  </g>
+</svg>`;
+
 function renderResults(focusSlot) {
-  const { teams, bench } = state.result;
-  const canSwap = teams.length + Number(bench.length > 0) > 1;
-  text('swap-help', canSwap ? 'To swap, select one player, then a player on another team or the bench.'
-    : teams.length ? 'Everyone is on one team. There’s no other group to swap with.' : 'Fewer than five players were selected. Everyone starts on the bench.');
+  const { teams, bench, teamSize, court } = state.result;
+  const half = court === 'half';
+  text('swap-help', `To swap, select one player, then a player on ${bench.length ? 'the other team or the bench' : 'the other team'}.`);
   byId('swap-bar').hidden = !state.swap;
   if (state.swap) text('swap-status', `Selected: ${group(state.swap.team)[state.swap.position].name} · ${teamName(state.swap.team)}. Choose a player in another group.`);
-  const card = (players, index, total) => `<article class="result-card ${index === -1 ? 'bench-card' : ''}" aria-labelledby="group-${index}">
+  const card = (players, index, total) => `<article class="result-card ${index === -1 ? 'bench-card' : `court-team court-team-${index + 1}`}" aria-labelledby="group-${index}">
     <header><h3 id="group-${index}">${teamName(index)}</h3><span class="pill">${index === -1 ? `${players.length} ${players.length === 1 ? 'player' : 'players'}` : `${total} total power`}</span></header>
-    ${players.length ? `<ul>${players.map((p, position) => `<li><button type="button" class="result-player" data-rank="${rankBand(p.rank)}" data-team="${index}" data-position="${position}" ${canSwap ? `aria-pressed="${sameSlot(state.swap, { team: index, position })}" aria-describedby="swap-help"` : 'disabled'}>
-      <span class="player-name">${escapeHTML(p.name)}</span>${p.guest ? '<span class="guest-badge">Guest</span>' : ''}${power(p.rank)}
+    ${players.length ? `<ul>${players.map((p, position) => `<li><button type="button" class="result-player" data-rank="${rankBand(p.rank)}" data-team="${index}" data-position="${position}" aria-pressed="${sameSlot(state.swap, { team: index, position })}" aria-describedby="swap-help">
+      ${avatar(p.sprite)}<span class="result-person"><span class="player-name">${escapeHTML(p.name)}</span>${p.guest ? '<span class="guest-badge">Guest</span>' : ''}</span>${power(p.rank)}<span class="sr-only">, ${teamName(index)}</span>
     </button></li>`).join('')}</ul>` : '<p class="empty-bench">No players on the bench.</p>'}
   </article>`;
-  byId('result-cards').innerHTML = teams.map((team, index) => card(team.players, index, team.total)).join('') + card(bench, -1);
+  byId('result-cards').innerHTML = `<section class="court-board" aria-labelledby="game-format">
+    <h3 class="format-bar court-marquee" id="game-format"><span>${icon('court')}</span><strong>${sizeLabel(teamSize)}</strong><span>${courtLabel(court)}</span></h3>
+    <div class="court-floor ${half ? 'court-half' : 'court-full'}">
+      <div class="court-markings" aria-hidden="true"><span class="court-center"></span>${basketEnd('start')}${half ? '' : basketEnd('finish')}</div>
+      ${teams.map((team, index) => card(team.players, index, team.total)).join('')}
+    </div>
+  </section>${card(bench, -1)}`;
   byId('results').hidden = false;
   if (focusSlot) byId('result-cards').querySelector(`[data-team="${focusSlot.team}"][data-position="${focusSlot.position}"]`)?.focus();
 }
 
 byId('generate').addEventListener('click', async () => {
-  if (state.generating || !state.selected.length && !state.guests.length) return;
+  if (state.generating || state.selected.length + state.guests.length < 4) return;
   const revision = state.revision;
   state.generating = true;
   errorAt('generate-error');
@@ -341,11 +393,12 @@ byId('generate').addEventListener('click', async () => {
       playerIds: state.selected.slice(), guests: state.guests.map(({ name, rank }) => ({ name, rank })),
     });
     if (revision !== state.revision) return;
-    state.result = { teams: result.teams ?? [], bench: result.bench ?? [] };
+    assignLineupPortraits(result);
+    state.result = result;
     state.swap = null;
     renderResults();
     if (!byId('create-view').hidden && [document.body, byId('generate')].includes(document.activeElement)) byId('results-title').focus();
-    ann(`${state.result.teams.length} teams generated. ${state.result.bench.length} on the bench.`);
+    ann(`${sizeLabel(result.teamSize)} ${courtLabel(result.court).toLowerCase()} teams generated. ${result.bench.length} on the bench.`);
   } catch (error) {
     if (revision === state.revision) errorAt('generate-error', error.message);
   } finally {

@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#0b0a22">
-  <meta name="description" content="Manage your pickup basketball roster and build balanced five-person teams.">
+  <meta name="description" content="Manage your pickup basketball roster and build balanced teams for half-court or full-court games.">
   <title>Tuesday Basketball · Pickup organizer</title>
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/styles.css">
@@ -33,7 +33,7 @@
         <div class="hero-content">
           <div class="eyebrow"><span></span> PICKUP ARCADE <b>//</b> 01</div>
           <h1 id="create-title" tabindex="-1">Create <em>teams</em></h1>
-          <p>Pick tonight’s players and build balanced teams of five.</p>
+          <p>Pick tonight’s players and build two balanced teams, from 2-on-2 to 5-on-5.</p>
         </div>
         <span class="hero-tag" aria-hidden="true">1993 <b>//</b> ARCADE EDITION</span>
       </section>
@@ -43,7 +43,7 @@
             <div class="panel-title"><span class="tile" data-icon="users"></span><div><div class="kicker">01 // PLAYER SELECT</div><h2 id="pool-title">Pick your players</h2></div></div>
             <span class="pill" id="pool-count">0 selected</span>
           </div>
-          <p class="panel-copy">Select players in arrival order. The last arrivals go to the bench if there aren’t enough for another team.</p>
+          <p class="panel-copy">Select players in arrival order. The last arrivals start on the bench if there isn’t room on court.</p>
           <div id="pool-roster"></div>
           <div class="guests">
             <div class="guest-head">
@@ -57,10 +57,14 @@
           <div class="panel-title"><span class="tile" data-icon="clip"></span><div><div class="kicker">02 // SCOREBOARD</div><h2 id="chalk-title">Tonight’s lineup</h2></div></div>
           <div class="stats" aria-label="Lineup summary">
             <div><strong id="stat-players">0</strong><span>Players</span></div>
-            <div><strong id="stat-teams">0</strong><span>Full teams</span></div>
+            <div><strong id="stat-teams">0</strong><span>Teams</span></div>
             <div><strong id="stat-bench">0</strong><span>On bench</span></div>
           </div>
-          <p class="lineup-note"><span data-icon="info"></span><span id="lineup-note">Add players to get started. Only complete five-player teams are made.</span></p>
+          <div class="format-bar" id="lineup-format" hidden>
+            <span data-icon="court"></span>
+            <strong id="lineup-size"></strong><span id="lineup-court"></span>
+          </div>
+          <p class="lineup-note"><span data-icon="info"></span><span id="lineup-note">At least 4 players are needed to generate teams.</span></p>
           <button class="button primary generate" type="button" id="generate" disabled><span data-icon="bolt"></span><span id="generate-label">Generate teams</span><span class="generate-arrow" data-icon="arrow"></span></button>
           <p class="error" id="generate-error" role="alert" hidden></p>
           <div class="rank-legend" aria-label="Power ranking: 1 lowest, 10 strongest">
@@ -98,7 +102,7 @@
     </div>
   </main>
 
-  <footer class="shell footer"><span>TUESDAY BASKETBALL</span><span>FREE PLAY <b>//</b> 5 ON 5</span></footer>
+  <footer class="shell footer"><span>TUESDAY BASKETBALL</span><span>FREE PLAY <b>//</b> 2×2–5×5</span></footer>
   <div id="announcement" class="sr-only" role="status" aria-live="polite"></div>
 
   <dialog id="editor" aria-labelledby="editor-title">

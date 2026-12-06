@@ -151,10 +151,14 @@ func createTeams(r *web.Request) *web.Response {
 	if invalid := readJSON(r, &input); invalid != nil {
 		return invalid
 	}
-	if len(input.PlayerIDs)+len(input.Guests) > 100 {
+	count := len(input.PlayerIDs) + len(input.Guests)
+	if count < minPlayers {
+		return fail(422, "Select at least four players to generate teams.")
+	}
+	if count > 100 {
 		return fail(422, "Select no more than 100 players and guests.")
 	}
-	selected := make([]teamPlayer, 0, len(input.PlayerIDs)+len(input.Guests))
+	selected := make([]teamPlayer, 0, count)
 	if len(input.PlayerIDs) > 0 {
 		seen := make(map[int64]bool, len(input.PlayerIDs))
 		for _, id := range input.PlayerIDs {

@@ -19,15 +19,31 @@ func apiRoutes(route *routing.Router, _ *config.Config) {
 	organizer.Post("/players", createPlayer).Name("players.store")
 	organizer.Put("/players/{id}", updatePlayer).Name("players.update")
 	organizer.Delete("/players/{id}", deletePlayer).Name("players.destroy")
-	route.Get("/team-pool", teamPool).Name("teams.pool")
+	route.Get("/team-pool", func(r *web.Request) *web.Response {
+		res := teamPool(r)
+		if accessFor(r).organizer {
+			res = res.WithHeader("X-Can-Preview", "1")
+		}
+		return res
+	}).Name("teams.pool")
 	route.Post("/teams", createTeams).Name("teams.store")
 }
 
-type organizerKey struct{}
+type accountKey struct{}
+
+type accountRole struct {
+	organizer bool
+	preview   bool
+}
+
+func accessFor(r *web.Request) accountRole {
+	role, _ := r.Value(accountKey{}).(accountRole)
+	return role
+}
 
 func isOrganizer(r *web.Request) bool {
-	allowed, _ := r.Value(organizerKey{}).(bool)
-	return allowed
+	role := accessFor(r)
+	return role.organizer && !role.preview
 }
 
 func organizerOnly(r *web.Request, next web.Next) *web.Response {
@@ -53,7 +69,9 @@ func accountAccess(user, password, teamUser, teamPassword string) web.Middleware
 			}
 		}
 		if res == nil {
-			res = next(r.WithHTTP(r.Request.WithContext(context.WithValue(r.Context(), organizerKey{}, organizer))))
+			// Preview narrows an authenticated organizer's role for this request only.
+			role := accountRole{organizer: organizer, preview: organizer && r.Header.Get("X-View-As-Player") == "1"}
+			res = next(r.WithHTTP(r.Request.WithContext(context.WithValue(r.Context(), accountKey{}, role))))
 		}
 		return res.WithHeader("X-Content-Type-Options", "nosniff").WithHeader("Referrer-Policy", "no-referrer").WithHeader("Cache-Control", "no-store").WithHeader("Content-Security-Policy", "default-src 'self'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'")
 	})

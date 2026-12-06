@@ -34,6 +34,16 @@ const attendance = () => state.selected.length + state.guests.length;
 const ann = message => text('announcement', message);
 const errorAt = (id, message = '') => { byId(id).textContent = message; byId(id).hidden = !message; };
 
+const previewKey = 'basketball.viewAsPlayer';
+function readPreviewMode() {
+  try {
+    return sessionStorage.getItem(previewKey) === '1';
+  } catch {
+    return false;
+  }
+}
+const viewAsPlayer = readPreviewMode();
+
 document.querySelectorAll('[data-icon]').forEach(node => { node.innerHTML = icon(node.dataset.icon); });
 
 const state = {
@@ -43,19 +53,50 @@ const state = {
   editor: null, deleting: null,
 };
 
-async function request(url, method = 'GET', data) {
-  let response;
+async function sendRequest(url, method = 'GET', data) {
+  const headers = {};
+  if (data) headers['Content-Type'] = 'application/json';
+  if (viewAsPlayer) headers['X-View-As-Player'] = '1';
   try {
-    response = await fetch(url, { method, headers: data ? { 'Content-Type': 'application/json' } : undefined,
+    return await fetch(url, { method, headers,
       body: data ? JSON.stringify(data) : undefined });
   } catch {
     throw new Error('Could not reach the server. Check your connection and try again.');
   }
+}
+
+async function readResponse(response) {
   if (response.status === 204) return null;
   const payload = await response.json().catch(() => null);
   if (!response.ok) throw new Error(payload?.error || `Request failed (${response.status}). Please try again.`);
   return payload;
 }
+
+async function request(url, method = 'GET', data) {
+  return readResponse(await sendRequest(url, method, data));
+}
+
+function showPreviewControls(canPreview) {
+  byId('preview-controls').hidden = !canPreview;
+  byId('preview-status').hidden = !canPreview || !viewAsPlayer;
+  text('preview-toggle', viewAsPlayer ? 'Back to organizer view' : 'View as player');
+}
+
+byId('preview-toggle').addEventListener('click', () => {
+  if (byId('preview-controls').hidden) return;
+  try {
+    if (viewAsPlayer) sessionStorage.removeItem(previewKey);
+    else sessionStorage.setItem(previewKey, '1');
+  } catch {
+    errorAt('preview-error', 'Could not switch views. Allow session storage for this site and try again.');
+    return;
+  }
+  // Start with an empty draft and no roster or lineup left over from the previous view.
+  location.reload();
+});
+window.addEventListener('pageshow', event => {
+  if (event.persisted && viewAsPlayer !== readPreviewMode()) location.reload();
+});
 
 function showRoute(focus = false) {
   const route = state.canManageRoster && location.hash === '#roster' ? 'roster' : 'create';
@@ -129,7 +170,10 @@ async function loadRoster() {
     renderRoster();
   }
   try {
-    const pool = await request('/api/team-pool');
+    const response = await sendRequest('/api/team-pool');
+    showPreviewControls(response.headers.get('X-Can-Preview') === '1');
+    const pool = await readResponse(response);
+    if (viewAsPlayer && pool.canManageRoster) throw new Error('The server did not switch to player preview.');
     state.players = pool.canManageRoster ? await request('/api/players') : pool.players;
     state.canManageRoster = pool.canManageRoster;
     state.rosterStatus = 'ready';

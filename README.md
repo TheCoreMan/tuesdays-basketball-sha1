@@ -23,6 +23,8 @@ Open `http://localhost:8000`. The roster is saved to `basketball.db` by default.
 
 The app finds the smallest possible power gap for the initial starters, using exact rankings for organizers. Roster portraits stay the same across reloads and lineups and follow players when they swap.
 
+Organizers can use **View as player** to preview the restricted team-builder view in the current tab, then choose **Back to organizer view** to return. Switching modes clears the current draft and does not change the signed-in account.
+
 Portrait sprites: NBA Jam (SNES), from the supplied sprite sheet ripped by MATRESS87.
 
 To enable a separate team-builder login, set `TEAM_BUILDER_PASSWORD` in the environment. Its username defaults to `deni` and can be overridden with `TEAM_BUILDER_USER`. This login can see names and portraits, but never receives individual rankings, exact totals, or phone numbers. The server balances using broad skill bands and a default weight for guests, and shows squad-level descriptions instead of scores. After a manual swap, affected squads say **Adjusted lineup**. This login cannot manage the roster. Use a unique password and never commit it to Git.
@@ -45,3 +47,7 @@ go test ./...
 ```
 
 To run the same API tests against PostgreSQL, set `TEST_DATABASE_URL` to a disposable test database and rerun with `go test -count=1 ./...`.
+
+## Update database queries
+
+Roster queries live in `sql/sqlite` and `sql/postgres`. After editing them, run `go generate ./...` with sqlc v1.31.1 on your `PATH` and commit the generated Go files under `internal/`. Builds and deployments use the checked-in code and don't need sqlc installed. Laravel Go still owns database connections and runs the startup schema setup.

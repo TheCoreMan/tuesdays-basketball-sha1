@@ -51,6 +51,11 @@ nav a[aria-current] { color: var(--accent); background: #1e2671; }
 .header-label { justify-self: end; display: flex; align-items: center; gap: 9px; color: var(--muted); white-space: nowrap; font: 650 11px var(--mono); letter-spacing: .07em; }
 .header-label i, .eyebrow > span { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 12px #6afbff68; }
 main { padding-top: 34px; }
+.preview-controls { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 8px 14px; margin-bottom: 12px; }
+.preview-controls:has(#preview-status:not([hidden])) { padding: 8px 12px; border: 1px solid var(--line); background: var(--panel); }
+#preview-status { flex: 1 1 245px; color: var(--muted); font-size: 13px; }
+#preview-status strong { color: var(--gold); }
+#preview-error { flex-basis: 100%; margin-top: 0; text-align: right; }
 .hero { isolation: isolate; overflow: hidden; position: relative; min-height: 228px; display: flex; align-items: center; padding: 37px 40px; border: 1px solid #315b5d; border-radius: 0; }
 .hero-content { position: relative; z-index: 1; }
 .hero-art { position: absolute; inset: 0 0 0 auto; height: 100%; width: min(600px, 63%); object-fit: cover; object-position: right center; opacity: .95; }

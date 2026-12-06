@@ -257,6 +257,18 @@ func testRoster(t *testing.T, path, dsn string) {
 	if cleared := request("PUT", endpoint, playerInput{Name: "Mia", Phone: p.Phone, Rank: 8}, 200, true); strings.Contains(cleared.Body.String(), `"portrait"`) {
 		t.Fatal("resetting to Automatic should clear the saved portrait")
 	}
+	var second player
+	w := request("POST", "/api/players", playerInput{Name: "Lee", Phone: "555-010-5678", Rank: 5}, 201, true)
+	if err := json.Unmarshal(w.Body.Bytes(), &second); err != nil || second.ID < 1 {
+		t.Fatalf("could not decode second player: %s (%v)", w.Body, err)
+	}
+	defer db.From(handler.Context(t.Context())).Exec(t.Context(), `DELETE FROM players WHERE id=?`, second.ID)
+	w = request("POST", "/api/teams", map[string]any{"playerIds": []int64{second.ID, p.ID}, "guests": guests[:2]}, 200, true)
+	var pair lineup
+	if err := json.Unmarshal(w.Body.Bytes(), &pair); err != nil || len(pair.Teams) != 2 || len(pair.Teams[0].Players) != 2 || pair.Teams[0].Players[0].ID != second.ID {
+		t.Fatalf("expected the first selected player to lead Team 1: %s (%v)", w.Body, err)
+	}
+	request("DELETE", fmt.Sprintf("/api/players/%d", second.ID), nil, 204, true)
 	request("DELETE", endpoint, nil, 204, true)
 	request("POST", "/api/teams", map[string]any{"playerIds": []int64{p.ID}, "guests": guests[:3]}, 409, true)
 	request("DELETE", endpoint, nil, 404, true)
@@ -264,10 +276,10 @@ func testRoster(t *testing.T, path, dsn string) {
 	r.SetBasicAuth("organizer", "some-test-password")
 	r.Header.Set("Content-Type", "application/json")
 	r.Header.Set("Sec-Fetch-Site", "same-site")
-	w := httptest.NewRecorder()
-	handler.ServeHTTP(w, r)
-	if w.Code != 403 {
-		t.Fatalf("cross-origin write status = %d", w.Code)
+	blocked := httptest.NewRecorder()
+	handler.ServeHTTP(blocked, r)
+	if blocked.Code != 403 {
+		t.Fatalf("cross-origin write status = %d", blocked.Code)
 	}
 }
 

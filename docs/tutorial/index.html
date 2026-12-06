@@ -326,20 +326,12 @@ APP_ENV=local DATABASE_URL='' APP_PASSWORD='' TEAM_BUILDER_PASSWORD='' \
 <section id="database"><h2>4. Store the roster, not the lineup</h2>
 <p>When <code>DATABASE_URL</code> is blank, <code>bootstrap.go</code> constructs a <code>sqlite:</code> URL from <code>SQLITE_PATH</code> and uses a one-connection pool. With a PostgreSQL URL it uses the Postgres driver and defaults to eight connections, adjustable with <code>DB_MAX_CONNECTIONS</code>. In production a PostgreSQL URL and an organizer password meeting the minimum length are mandatory. There's no silent fallback to a local file in production.</p>
 <p><code>app.Context(ctx)</code> gives startup code access to the framework's database connection. <code>ensureRoster</code> creates the table if needed and adds the optional portrait column in place. On Postgres it takes a transaction-scoped advisory lock first so concurrent app startups serialize this operation. Existing rows are preserved, but local roster data isn't copied to Cloud.</p>
-<pre class="code-block" data-source="api.go:116-126"><code>func createPlayer(r *web.Request) *web.Response {
-    p, invalid := readPlayer(r)
-    if invalid != nil {
-        return invalid
-    }
-    out, err := db.From(r).SelectOne[player](r, `INSERT INTO players (name,phone,rank,portrait) VALUES (?,?,?,?) RETURNING id,name,phone,rank,portrait`, p.Name, p.Phone, p.Rank, p.Portrait)
-    if err != nil {
-        return storeError(r, err)
-    }
-    return web.Created(out)
-}</code></pre>
-<p class="source">Source: <code>api.go:116–126</code></p>
-<p>Adding Alex takes the path above: <code>readPlayer</code> checks the data, <code>db.From(r)</code> gets the connection from the request, and <code>SelectOne[player]</code> scans the returned row into a typed struct. The SQL uses placeholders for values; the SDK adapts them to the driver. The response is <code>201 Created</code>, with the new ID in the JSON. Listing uses <code>Select[player]</code>; updates use a validated path ID and return the changed row; deletes use <code>RETURNING id</code> to distinguish a missing row and return <code>204 No Content</code> on success. This is typed SQL via the SDK, not an ORM model or a PHP database facade.</p>
-<p class="source">Sources: <code>bootstrap.go</code>, <code>store.go</code>, <code>api.go</code></p>
+<pre class="code-block" data-source="sql/postgres/players.sql"><code>-- name: CreatePlayer :one
+INSERT INTO players (name, phone, rank, portrait) VALUES ($1, $2, $3, $4)
+RETURNING id, name, phone, rank, portrait;</code></pre>
+<p class="source">Source: <code>sql/postgres/players.sql</code> (SQLite uses <code>?</code> placeholders).</p>
+<p>Adding Alex starts with <code>readPlayer</code>, which validates the data. <code>insertPlayer</code> selects the generated sqlc query for the active dialect and runs it on the pool provided by Laravel Go. The generated code binds parameters and scans the returned row into a Go struct. The handler sends <code>201 Created</code> with the new ID. Updates return the changed row, and deletes use <code>RETURNING id</code> to distinguish a missing row and return <code>204 No Content</code> on success. sqlc generates typed Go from our SQL; it isn't an ORM and doesn't run migrations.</p>
+<p class="source">Sources: <code>sqlc.yaml</code>, <code>store.go</code>, <code>api.go</code></p>
 </section>
 <section id="balance"><h2>5. Balance the starters</h2>
 <p><code>balance</code> in <code>teams.go</code> is plain Go: no HTTP, SQL, or Cloud dependency. It picks the largest even matchup up to 5-on-5 from the start of the attendance list. Two or three per side means half court; four or five means full court. The remaining attendees form waiting groups of five in order. Any leftovers go on the bench. With 16 attendees, that's ten starters, five in the queue, and one on the bench. Those queue groups aren't balanced by rank.</p>

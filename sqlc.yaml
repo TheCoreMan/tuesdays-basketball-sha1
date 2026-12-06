@@ -1,0 +1,24 @@
+version: '2'
+sql:
+  - engine: sqlite
+    schema: sql/sqlite/schema.sql
+    queries: sql/sqlite/players.sql
+    gen:
+      go:
+        package: sqliteroster
+        out: internal/sqliteroster
+        emit_empty_slices: true
+        overrides: &roster_types
+          - column: players.rank
+            go_type: int
+          - column: players.portrait
+            go_type: {type: int, pointer: true}
+  - engine: postgresql
+    schema: sql/postgres/schema.sql
+    queries: sql/postgres/players.sql
+    gen:
+      go:
+        package: pgroster
+        out: internal/pgroster
+        emit_empty_slices: true
+        overrides: *roster_types

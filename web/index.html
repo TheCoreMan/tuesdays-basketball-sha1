@@ -27,6 +27,11 @@
   </header>
 
   <main class="shell" id="main" tabindex="-1">
+    <div id="preview-controls" class="preview-controls" hidden>
+      <p id="preview-status" role="status" hidden><strong>Player preview</strong> · You’re seeing what players see in this tab.</p>
+      <button class="button secondary" type="button" id="preview-toggle">View as player</button>
+      <p id="preview-error" class="error" role="alert" hidden></p>
+    </div>
     <div id="create-view">
       <section class="hero" aria-labelledby="create-title">
         <img src="/court.svg" alt="" class="hero-art" width="640" height="300">

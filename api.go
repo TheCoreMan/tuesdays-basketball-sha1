@@ -1,7 +1,9 @@
 package main
 
 import (
+	"database/sql"
 	"encoding/json/v2"
+	"errors"
 	"fmt"
 	"log/slog"
 	"mime"
@@ -10,7 +12,6 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"go.laravel.com/db"
 	"go.laravel.com/web"
 )
 
@@ -19,7 +20,7 @@ func fail(status int, message string) *web.Response {
 }
 
 func storeError(r *web.Request, err error) *web.Response {
-	if db.IsNotFound(err) {
+	if errors.Is(err, sql.ErrNoRows) {
 		return fail(404, "Player not found.")
 	}
 	slog.ErrorContext(r, "Roster query failed", "error_type", fmt.Sprintf("%T", err))
@@ -99,11 +100,7 @@ func listPlayers(r *web.Request) *web.Response {
 
 func teamPool(r *web.Request) *web.Response {
 	organizer := isOrganizer(r)
-	columns := "id,name,portrait"
-	if organizer {
-		columns += ",rank"
-	}
-	p, err := db.From(r).Select[teamPlayer](r, `SELECT `+columns+` FROM players ORDER BY lower(name),id`)
+	p, err := poolPlayers(r, organizer)
 	if err != nil {
 		return storeError(r, err)
 	}
@@ -118,7 +115,7 @@ func createPlayer(r *web.Request) *web.Response {
 	if invalid != nil {
 		return invalid
 	}
-	out, err := db.From(r).SelectOne[player](r, `INSERT INTO players (name,phone,rank,portrait) VALUES (?,?,?,?) RETURNING id,name,phone,rank,portrait`, p.Name, p.Phone, p.Rank, p.Portrait)
+	out, err := insertPlayer(r, p)
 	if err != nil {
 		return storeError(r, err)
 	}
@@ -134,7 +131,7 @@ func updatePlayer(r *web.Request) *web.Response {
 	if invalid != nil {
 		return invalid
 	}
-	out, err := db.From(r).SelectOne[player](r, `UPDATE players SET name=?,phone=?,rank=?,portrait=? WHERE id=? RETURNING id,name,phone,rank,portrait`, p.Name, p.Phone, p.Rank, p.Portrait, id)
+	out, err := savePlayer(r, id, p)
 	if err != nil {
 		return storeError(r, err)
 	}
@@ -146,7 +143,7 @@ func deletePlayer(r *web.Request) *web.Response {
 	if err != nil || id < 1 {
 		return fail(404, "Player not found.")
 	}
-	if _, err := db.From(r).SelectOne[int64](r, `DELETE FROM players WHERE id=? RETURNING id`, id); err != nil {
+	if err := removePlayer(r, id); err != nil {
 		return storeError(r, err)
 	}
 	return web.NoContent()
@@ -181,7 +178,7 @@ func createTeams(r *web.Request) *web.Response {
 			}
 			seen[id] = true
 		}
-		matches, err := db.From(r).Select[teamPlayer](r, `SELECT id,name,rank,portrait FROM players WHERE id IN (?)`, db.In(input.PlayerIDs))
+		matches, err := selectedPlayers(r, input.PlayerIDs)
 		if err != nil {
 			return storeError(r, err)
 		}

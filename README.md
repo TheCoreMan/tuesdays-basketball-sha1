@@ -2,6 +2,10 @@
 
 A small Laravel Go web app for managing a pickup basketball roster and building balanced pickup matchups. The frontend is embedded in the Go binary; no npm install or frontend build is needed.
 
+## Interactive code tutorial
+
+Open [`docs/tutorial/index.html`](docs/tutorial/index.html) in a browser from your local checkout. The standalone tutorial walks through a practice lineup, traces the request through the Laravel Go SDK, and explains how to deploy this repository to Laravel Cloud.
+
 ## Run locally
 
 ```sh
@@ -25,13 +29,14 @@ To enable a separate team-builder login, set `TEAM_BUILDER_PASSWORD` in the envi
 
 ## Deploy to Laravel Cloud
 
-Use Cloud's Go runtime. The app uses the official `go.laravel.com` framework for bootstrapping, HTTP routing, middleware, and database connections. See the [official Go deployment guide](https://laravel.com/cloud/docs/deploy-guides/go).
+Use Cloud's Go runtime. The app uses the official `go.laravel.com` framework for bootstrapping, HTTP routing, middleware, and database connections. See the [official Laravel Go deployment guide](https://laravel.com/cloud/docs/deploy-guides/laravel-go).
 
 1. Import the GitHub repository and select the **Go** runtime. Use the repository root as the entrypoint.
 2. Attach **Serverless Postgres** to the environment. Cloud injects `DATABASE_URL`, and the app creates the roster table on startup. The Cloud database starts empty; local SQLite data is not automatically copied.
 3. Add `APP_ENV=production` and a strong, unique `APP_PASSWORD` of at least 16 characters as environment secrets. The default login name is `organizer`; set `APP_USER` to change it. Production refuses to start without both PostgreSQL and a password.
-4. Use build command `CGO_ENABLED=0 go build -trimpath -ldflags='-s -w' -o app .` and start command `./app`. Leave `PORT` to Cloud. Set the startup and readiness health-check path to `/healthz`.
-5. Deploy, open the HTTPS application URL, and confirm that it prompts for the organizer login.
+4. Set `SERVER_HOST=::` so Cloud's IPv6 probes can reach the server. Leave `SERVER_PORT` unset and let Cloud supply `PORT`. Set the startup and readiness health-check path to `/healthz`.
+5. Use build command `CGO_ENABLED=0 go build -trimpath -ldflags='-s -w' -o app .` and start command `./app`. Remove any prefilled npm steps or `./app migrate --force` deploy command; the assets are embedded and the schema is initialized on startup.
+6. Deploy, open the HTTPS application URL, and confirm that it prompts for the organizer login.
 
 ## Tests
 

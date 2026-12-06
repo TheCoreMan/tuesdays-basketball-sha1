@@ -1,0 +1,614 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>From pickup court to Laravel Cloud - A Laravel Go code tutorial</title>
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --text: rgba(0, 0, 0, 0.8);
+  --text-secondary: rgba(0, 0, 0, 0.54);
+  --text-tertiary: rgba(0, 0, 0, 0.38);
+  --bg: #FAF8F4;
+  --link: #004276;
+  --border: rgba(0, 0, 0, 0.08);
+  --content-width: 720px;
+  --sidebar-width: 220px;
+
+  --font-serif: 'Crimson Pro', Georgia, 'Times New Roman', serif;
+  --font-mono: 'JetBrains Mono', 'Fira Code', monospace;
+  --font-sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+
+  /* Accent colors - pick one set per article. See references/color-palettes.md */
+  --accent: #973616;            /* e.g. #2563EB (blue), #C2410C (orange), #059669 (green) */
+  --accent-light: #fff2e8; /* e.g. #EFF6FF */
+  --accent-border: #ebc5b2;
+  --accent-dark: #793017;
+}
+
+html { font-size: 18px; -webkit-font-smoothing: antialiased; }
+body { font-family: var(--font-serif); background: var(--bg); color: var(--text); line-height: 1.75; }
+
+/* Page wrapper */
+.page-wrapper {
+  max-width: calc(var(--content-width) + var(--sidebar-width) + 80px);
+  margin: 0 auto; padding: 0 24px;
+  display: flex; gap: 40px;
+}
+
+/* Sidebar */
+.sidebar {
+  width: var(--sidebar-width); flex-shrink: 0;
+  padding-top: 2.5rem;
+  position: sticky; top: 24px;
+  height: fit-content;
+  max-height: calc(100vh - 48px);
+  overflow-y: auto;
+}
+#toc { display: flex; flex-direction: column; gap: 1px; }
+#toc a {
+  font-family: var(--font-sans); font-size: 0.72rem;
+  color: var(--text-secondary); text-decoration: none;
+  padding: 4px 12px;
+  border-left: 2px solid transparent;
+  transition: all 0.15s ease;
+  display: block;
+}
+#toc a.sub { padding-left: 24px; font-size: 0.68rem; color: var(--text-tertiary); }
+#toc a:hover { color: var(--text); }
+#toc a.active {
+  color: var(--accent-dark);
+  border-left-color: var(--accent);
+  font-weight: 600;
+}
+
+/* Main content */
+.content {
+  flex: 1; min-width: 0;
+  max-width: var(--content-width);
+  padding-bottom: 6rem;
+}
+
+/* Article header */
+.article-header {
+  padding: 3rem 0 2rem;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 2rem;
+}
+.overline {
+  font-family: var(--font-sans);
+  font-size: 0.7rem; font-weight: 600;
+  text-transform: uppercase; letter-spacing: 0.08em;
+  color: var(--accent);
+  margin-bottom: 0.75rem;
+  animation: slideInLeft 0.6s ease 0.1s both;
+}
+@keyframes slideInLeft {
+  from { opacity: 0; transform: translateX(-8px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+@keyframes fadeInUp {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+h1 {
+  font-size: 2.8rem; font-weight: 700;
+  line-height: 1.1; letter-spacing: -0.02em;
+  margin-bottom: 1rem;
+  animation: fadeInUp 0.7s ease 0.2s both;
+}
+.article-subtitle {
+  font-size: 1.2rem; font-weight: 400; font-style: italic;
+  color: var(--text-secondary); line-height: 1.55;
+  animation: fadeInUp 0.7s ease 0.3s both;
+}
+.article-meta-header {
+  font-family: var(--font-sans); font-size: 0.72rem;
+  color: var(--text-tertiary);
+  margin-top: 1.5rem;
+  display: flex; gap: 16px; flex-wrap: wrap;
+  animation: fadeInUp 0.7s ease 0.4s both;
+}
+
+/* Sections */
+section { margin-top: 2.5rem; }
+h2 {
+  font-size: 1.65rem; font-weight: 600;
+  line-height: 1.25; letter-spacing: -0.01em;
+  margin-bottom: 1rem; padding-top: 0.5rem;
+}
+h3 {
+  font-size: 1.25rem; font-weight: 600;
+  line-height: 1.3;
+  margin-top: 1.8rem; margin-bottom: 0.75rem;
+}
+p { margin-bottom: 1rem; }
+.lead { font-size: 1.15rem; color: var(--text-secondary); line-height: 1.7; font-weight: 400; }
+a { color: var(--link); }
+
+/* Code */
+code {
+  font-family: var(--font-mono); font-size: 0.82em;
+  background: rgba(0, 0, 0, 0.04);
+  padding: 0.15em 0.4em; border-radius: 3px;
+}
+.code-block {
+  background: #2C2C2C; color: #E0E0E0;
+  font-family: var(--font-mono); font-size: 0.75rem;
+  line-height: 1.7;
+  padding: 1.2rem 1.5rem; border-radius: 6px;
+  overflow-x: auto; margin: 1.2rem 0;
+}
+.code-block .kw  { color: #C792EA; }
+.code-block .str { color: #C3E88D; }
+.code-block .cm  { color: #6A7280; }
+.code-block .fn  { color: #82AAFF; }
+.code-block .ty  { color: #FFCB6B; }
+.code-block .num { color: #F78C6C; }
+
+/* Callout */
+.callout {
+  border-left: 3px solid var(--accent);
+  background: var(--accent-light);
+  padding: 1rem 1.25rem;
+  border-radius: 0 6px 6px 0;
+  margin: 1.5rem 0;
+  font-size: 0.95rem;
+}
+.callout strong { color: var(--accent-dark); }
+
+/* Figures */
+.figure {
+  margin: 2.5rem 0;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  overflow: hidden;
+  background: #fff;
+}
+.figure-label {
+  font-family: var(--font-sans);
+  font-size: 0.65rem; font-weight: 600;
+  text-transform: uppercase; letter-spacing: 0.06em;
+  color: var(--text-tertiary);
+  padding: 0.75rem 1rem 0;
+}
+.figure-canvas-wrap { width: 100%; }
+.figure-canvas-wrap canvas { display: block; width: 100%; }
+.figure-controls {
+  display: flex; align-items: center; gap: 0.5rem;
+  padding: 0.6rem 1rem;
+  background: rgba(0, 0, 0, 0.02);
+  border-top: 1px solid var(--border);
+  flex-wrap: wrap;
+}
+.ctrl-btn {
+  font-family: var(--font-sans);
+  font-size: 0.7rem; font-weight: 500;
+  padding: 0.4rem 0.9rem;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: #fff;
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+.ctrl-btn:hover { border-color: rgba(0, 0, 0, 0.2); background: rgba(0, 0, 0, 0.02); }
+.ctrl-btn.active { background: var(--text); color: #fff; border-color: var(--text); }
+.ctrl-btn.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+.ctrl-btn.primary:hover { background: var(--accent-dark); border-color: var(--accent-dark); }
+.ctrl-label { font-family: var(--font-sans); font-size: 0.7rem; color: var(--text-tertiary); }
+.ctrl-separator { width: 1px; height: 20px; background: var(--border); margin: 0 0.3rem; }
+.figure-caption {
+  font-family: var(--font-sans);
+  font-size: 0.72rem; color: var(--text-secondary);
+  padding: 0.6rem 1rem 0.75rem;
+  border-top: 1px solid var(--border);
+  line-height: 1.55;
+}
+
+/* Footer */
+.article-footer {
+  max-width: calc(var(--content-width) + var(--sidebar-width) + 80px);
+  margin: 0 auto;
+  padding: 2rem 24px 4rem;
+  border-top: 1px solid var(--border);
+}
+.article-footer p {
+  font-family: var(--font-sans);
+  font-size: 0.75rem; color: var(--text-tertiary);
+  line-height: 1.7;
+}
+.article-footer a { color: var(--text-secondary); text-decoration: none; }
+.article-footer a:hover { text-decoration: underline; }
+
+/* Responsive */
+@media (max-width: 1060px) {
+  .sidebar { display: none; }
+  .page-wrapper { display: block; }
+  .content { max-width: 100%; }
+}
+@media (max-width: 600px) {
+  html { font-size: 16px; }
+  h1 { font-size: 2rem; }
+  .figure-canvas-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  .figure-canvas-wrap canvas { min-width: 500px; }
+}
+.steps { padding-left: 1.55rem; }
+.steps li { padding-left: .25rem; margin-bottom: .75rem; }
+.source, .note { font-size: 0.88rem; color: var(--text-secondary); }
+.figure-state { margin: 0; padding: .65rem 1rem; font: .76rem/1.55 var(--font-sans); }
+.ctrl-btn[aria-pressed="true"] { background: var(--accent-dark); color: #fff; }
+.ctrl-btn:disabled { opacity: .55; cursor: default; }
+.code-block code { font: inherit; background: none; padding: 0; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+#toc a[aria-current] { color: var(--accent-dark); }
+.article-meta-header, .figure-label, .article-footer p { color: var(--text-secondary); }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+
+<div class="page-wrapper">
+  <aside class="sidebar">
+    <nav id="toc" aria-label="Tutorial sections">
+      <a href="#local">1. Run a pickup night locally</a>
+      <a href="#startup">2. What Laravel Go wires together</a>
+      <a href="#http">3. Follow a request through the SDK</a>
+      <a href="#database">4. Store the roster, not the lineup</a>
+      <a href="#balance">5. Balance the starters</a>
+      <a href="#cloud">6. Deploy the same app to Laravel Cloud</a>
+      <a href="#tests">7. Prove it before you change it</a>
+    </nav>
+  </aside>
+  <main class="content">
+    <header class="article-header">
+      <div class="overline">Codebase field guide · Sunnyvale Tuesday Basketball</div>
+      <h1>From pickup court to Laravel Cloud</h1>
+      <p class="article-subtitle">Run the app, trace a lineup request through Laravel Go, then ship the same executable with managed PostgreSQL.</p>
+      <div class="article-meta-header"><span>Go 1.27 · Laravel Go v0.2.0</span><span>4 interactive figures</span><span>Source snapshot: 063c428</span></div>
+    </header>
+<section id="local"><h2>1. Run a pickup night locally</h2>
+<p class="lead">Ten people are ready to play. Five more are waiting. How do you split the starters without making one team obviously stronger? This app does the math when you click <strong>Generate</strong>. You first record the players and their rankings, then tell the app who's actually here.</p>
+<p>From the repository root, use Go 1.27 or newer (<code>go.mod:3</code>). Start with a throwaway roster to keep the tutorial separate from real phone numbers:</p>
+<pre class="code-block">demo_dir=$(mktemp -d)
+APP_ENV=local DATABASE_URL='' APP_PASSWORD='' TEAM_BUILDER_PASSWORD='' \
+  SERVER_HOST=127.0.0.1 SERVER_PORT=8000 SQLITE_PATH="$demo_dir/roster.db" go run .</pre>
+<p>Open <a href="http://127.0.0.1:8000">127.0.0.1:8000</a>. Add a practice player called Alex (rank 9, dummy phone <code>555-010-1234</code>) in Roster. In the team builder, select Alex and add three guests ranked 8, 3, and 2. Click Generate. You should get two half-court teams with 11 points each. Now swap a player across teams and watch the totals change. Reload: the lineup is gone, but Alex stays on the roster.</p>
+<p class="note">If port 8000 is already in use, change <code>SERVER_PORT</code> and the browser URL together. A local run with both passwords unset treats requests as organizer requests. Keep that setup on loopback and use only dummy data.</p>
+</section>
+<section id="startup"><h2>2. What Laravel Go wires together</h2>
+<p>There are two things called Laravel here. <strong>Laravel Go</strong> is the framework imported as <code>go.laravel.com</code> (pinned to <code>v0.2.0</code>). It wires up HTTP routing, middleware, request and response types, and database access. <strong>Laravel Cloud</strong> builds and hosts the application and supplies infrastructure like Postgres. You don't need a Cloud management API client in the app, and you don't run PHP, Composer, or Artisan to start it.</p>
+<p>In <code>main.go:13–28</code>, <code>config.ReadEnv</code> loads settings, <code>newApp</code> builds the application, and <code>app.Serve</code> listens on the configured address. When serving ends, <code>app.Close</code> releases the application's resources. Most of the interesting setup lives in <code>bootstrap.go</code>: the app applies its own defaults to <code>config.FromEnv</code>, registers PostgreSQL and SQLite drivers with <code>laravel.New</code>, and initializes the database with a 20-second deadline before starting the server.</p>
+<figure class="figure" id="fig-startup">
+<div class="figure-label" id="startup-label">Figure 1 · From environment to listener</div>
+<div class="figure-canvas-wrap" role="region" aria-labelledby="startup-label" tabindex="0"><canvas id="startup-canvas" width="720" height="155" aria-hidden="true"></canvas></div>
+<div class="figure-controls">
+  <button type="button" class="ctrl-btn" id="startup-prev">Back</button>
+  <button type="button" class="ctrl-btn primary" id="startup-next">Next step</button>
+  <button type="button" class="ctrl-btn" id="startup-reset">Reset</button>
+</div>
+<p class="figure-state" id="startup-status" role="status"></p>
+<figcaption class="figure-caption">Watch <strong>schema initialization</strong>: only after it succeeds does the application accept HTTP traffic.</figcaption>
+</figure>
+<p><code>Routes.Bare</code> registers a fixed list of paths for the files in <code>web/</code>. Go's <code>//go:embed web/*</code> includes the browser UI in the executable: the HTML, CSS, JavaScript, court art, sprite sheet, and fonts travel with the binary. <code>Routes.API</code> mounts the callback under Laravel Go's default <code>/api</code> prefix. <code>Routes.Health</code> is different: Laravel answers <code>/healthz</code> before middleware, so Cloud's probe needs no password. The health response doesn't query Postgres on each request.</p>
+</section>
+<section id="http"><h2>3. Follow a request through the SDK</h2>
+<p>The UI starts by fetching <code>GET /api/team-pool</code> (<code>web/app.js:143–159</code>). Both roles get player IDs, names, and ranks. Only the organizer gets <code>canManageRoster: true</code> and then fetches <code>GET /api/players</code>, which includes phone numbers. Hiding the roster tab makes the UI easier to use. The actual privacy boundary is on the server: organizer middleware gates the roster routes, and the team queries don't select the <code>phone</code> column.</p>
+<pre class="code-block" data-source="routes.go:15-24"><code>func apiRoutes(route *routing.Router, _ *config.Config) {
+    route = route.Limits(web.Limits{Body: 32 &lt;&lt; 10, Uploads: 32 &lt;&lt; 10}).Timeout(15 * time.Second).Middleware(web.MiddlewareFunc(protectWrites))
+    organizer := route.Middleware(web.MiddlewareFunc(organizerOnly))
+    organizer.Get(&quot;/players&quot;, listPlayers).Name(&quot;players.index&quot;)
+    organizer.Post(&quot;/players&quot;, createPlayer).Name(&quot;players.store&quot;)
+    organizer.Put(&quot;/players/{id}&quot;, updatePlayer).Name(&quot;players.update&quot;)
+    organizer.Delete(&quot;/players/{id}&quot;, deletePlayer).Name(&quot;players.destroy&quot;)
+    route.Get(&quot;/team-pool&quot;, teamPool).Name(&quot;teams.pool&quot;)
+    route.Post(&quot;/teams&quot;, createTeams).Name(&quot;teams.store&quot;)
+}</code></pre>
+<p class="source">Source: <code>routes.go:15–24</code></p>
+<p>Laravel Go pairs <code>*web.Request</code> with <code>*web.Response</code>. The app supplies the policy: <code>accountAccess</code> checks HTTP Basic credentials and writes an organizer flag into the request context. Missing or incorrect credentials yield <code>401</code> when login is configured; a valid team-builder login attempting organizer work gets <code>403</code>. The API group applies a 32 KiB body limit and a 15-second timeout. Its write guard rejects non-allowed <code>Sec-Fetch-Site</code> values when that header is present and requires <code>application/json</code> for POST and PUT.</p>
+<figure class="figure" id="fig-request">
+<div class="figure-label" id="request-label">Figure 2 · Same server, different gates</div>
+<div class="figure-canvas-wrap" role="region" aria-labelledby="request-label" tabindex="0"><canvas id="request-canvas" width="720" height="145" aria-hidden="true"></canvas></div>
+<div class="figure-controls">
+  <button type="button" class="ctrl-btn" data-request="generate" aria-pressed="false">Team builder: generate</button>
+  <button type="button" class="ctrl-btn" data-request="roster" aria-pressed="false">Team builder: roster</button>
+  <button type="button" class="ctrl-btn" data-request="organizer" aria-pressed="false">Organizer: roster</button>
+  <button type="button" class="ctrl-btn" data-request="probe" aria-pressed="false">Cloud probe</button>
+</div>
+<p class="figure-state" id="request-status" role="status"></p>
+<figcaption class="figure-caption">Compare <strong>authentication</strong> (who you are) with <strong>authorization</strong> (what you can access). These are sample requests, not calls to a server.</figcaption>
+</figure>
+<p>Inside <code>createTeams</code>, <code>readJSON</code> decodes the body into a Go struct and rejects unknown fields. The handler checks attendance bounds and duplicate or invalid IDs, fetches the roster entries in one parameterized query, and restores the order supplied by the browser. A missing selection returns <code>409</code> so you can refresh the roster and try again. Then it validates and appends the guests, calls <code>balance</code>, and sends the result with <code>web.JSON</code>. Use the Network panel while clicking Generate to see the payload: <code>playerIds</code> and <code>guests</code> go in; <code>teams</code>, <code>queue</code>, <code>bench</code>, <code>teamSize</code>, and <code>court</code> come out.</p>
+<p class="source">Sources: <code>routes.go:26–59</code>, <code>api.go:27–54, 92–102, 143–192</code>, <code>web/app.js:402–425</code></p>
+</section>
+<section id="database"><h2>4. Store the roster, not the lineup</h2>
+<p>When <code>DATABASE_URL</code> is blank, <code>bootstrap.go</code> constructs a <code>sqlite:</code> URL from <code>SQLITE_PATH</code> and uses a one-connection pool. With a PostgreSQL URL it uses the Postgres driver and defaults to eight connections, adjustable with <code>DB_MAX_CONNECTIONS</code>. In production a PostgreSQL URL and an organizer password meeting the minimum length are mandatory. There's no silent fallback to a local file in production.</p>
+<p><code>app.Context(ctx)</code> gives startup code access to the framework's database connection. <code>ensureRoster</code> starts a transaction, chooses the ID definition for the dialect, and runs <code>CREATE TABLE IF NOT EXISTS players</code>. On Postgres it takes a transaction-scoped advisory lock first so concurrent app startups serialize this operation. This preserves an existing compatible table; it doesn't version the schema, alter columns, or migrate local roster data to Cloud.</p>
+<pre class="code-block" data-source="api.go:104-114"><code>func createPlayer(r *web.Request) *web.Response {
+    p, invalid := readPlayer(r)
+    if invalid != nil {
+        return invalid
+    }
+    out, err := db.From(r).SelectOne[player](r, `INSERT INTO players (name,phone,rank) VALUES (?,?,?) RETURNING id,name,phone,rank`, p.Name, p.Phone, p.Rank)
+    if err != nil {
+        return storeError(r, err)
+    }
+    return web.Created(out)
+}</code></pre>
+<p class="source">Source: <code>api.go:104–114</code></p>
+<p>Adding Alex takes the path above: <code>readPlayer</code> checks the data, <code>db.From(r)</code> gets the connection from the request, and <code>SelectOne[player]</code> scans the returned row into a typed struct. The SQL uses placeholders for values; the SDK adapts them to the driver. The response is <code>201 Created</code>, with the new ID in the JSON. Listing uses <code>Select[player]</code>; updates use a validated path ID and return the changed row; deletes use <code>RETURNING id</code> to distinguish a missing row and return <code>204 No Content</code> on success. This is typed SQL via the SDK, not an ORM model or a PHP database facade.</p>
+<p class="source">Sources: <code>bootstrap.go:34–55, 94–99</code>, <code>store.go:25–51</code>, <code>api.go:56–141</code></p>
+</section>
+<section id="balance"><h2>5. Balance the starters</h2>
+<p><code>balance</code> in <code>teams.go</code> is plain Go: no HTTP, SQL, or Cloud dependency. It picks the largest even matchup up to 5-on-5 from the start of the attendance list. Two or three per side means half court; four or five means full court. The remaining attendees form waiting groups of five in order. Any leftovers go on the bench. With 16 attendees, that's ten starters, five in the queue, and one on the bench. Those queue groups aren't balanced by rank.</p>
+<pre class="code-block" data-source="teams.go:58-75"><code>    // Keep the first player on Team 1 to skip mirror-image splits.
+    for mask := 1; mask &lt; 1&lt;&lt;len(active); mask += 2 {
+        if bits.OnesCount(uint(mask)) != size {
+            continue
+        }
+        score := 0
+        for i, p := range active {
+            if mask&amp;(1&lt;&lt;i) != 0 {
+                score += p.Rank
+            }
+        }
+        if gap := abs(total - 2*score); gap &lt; bestGap {
+            bestMask, bestGap = mask, gap
+        }
+        if bestGap == total%2 {
+            break
+        }
+    }</code></pre>
+<p class="source">Source: <code>teams.go:58–75</code></p>
+<p>A bit in the mask marks who goes on Team 1. Keeping the first starter there removes mirror-image splits. For each equal-size split, the gap is <code>abs(total - 2*score)</code>, because Team 2 gets the rest of the points. The first minimum wins ties. The loop can stop early: an even total can split with zero gap, and an odd total can't do better than a gap of one.</p>
+<figure class="figure" id="fig-balance">
+<div class="figure-label" id="balance-label">Figure 3 · Three possible splits</div>
+<div class="figure-canvas-wrap" role="region" aria-labelledby="balance-label" tabindex="0"><canvas id="balance-canvas" width="720" height="166" aria-hidden="true"></canvas></div>
+<div class="figure-controls">
+  <button type="button" class="ctrl-btn primary" id="balance-next">Next split</button>
+  <button type="button" class="ctrl-btn" id="balance-reset">Reset</button>
+</div>
+<p class="figure-state" id="balance-status" role="status"></p>
+<figcaption class="figure-caption">Watch the <strong>best gap</strong> shrink over the three valid masks for the local exercise. The rank-9 player stays on Team 1.</figcaption>
+</figure>
+<p>Back in <code>web/app.js:402–455</code>, the browser ignores a result if the draft changed while the request was running, then assigns portrait sprites, renders the court, and lets you swap players across groups. Swaps recalculate the affected totals in JavaScript. Neither the lineup nor the guests are written to the database.</p>
+</section>
+<section id="cloud"><h2>6. Deploy the same app to Laravel Cloud</h2>
+<p>Use the <a href="https://laravel.com/cloud/docs/deploy-guides/laravel-go">Laravel Go deploy guide</a> alongside these repo-specific settings. The major difference between local and Cloud is where the roster lives: your workstation uses SQLite, while the deployed process uses the attached Postgres database. The embedded website and Go handlers stay the same.</p>
+<ol class="steps">
+<li><strong>Connect the repo.</strong> Import the repository and choose the branch you want to deploy. The root <code>go.mod</code> and <code>main.go</code> are the build entrypoint. Confirm Cloud detected Laravel Go on its Go runtime.</li>
+<li><strong>Attach Serverless Postgres.</strong> Add it in the target environment's infrastructure canvas. The attachment injects <code>DATABASE_URL</code>. Use a separate database per environment if you don't want test and live rosters to mix. Attaching a fresh database doesn't import SQLite rows.</li>
+<li><strong>Set environment values.</strong> Use <code>APP_ENV=production</code> (normally supplied by Cloud). Set a strong, unique <code>APP_PASSWORD</code> as a secret; the startup check requires at least 16 bytes. Omit <code>APP_USER</code> for the default <code>organizer</code>. To enable the restricted account, set a different <code>TEAM_BUILDER_PASSWORD</code> as a secret and optionally override <code>TEAM_BUILDER_USER</code> (default <code>deni</code>). Keep real credentials out of Git and use HTTPS for logins.</li>
+<li><strong>Set the bind address.</strong> Add <code>SERVER_HOST=::</code> (no brackets). Leave <code>SERVER_PORT</code> unset so Cloud's <code>PORT</code> wins. Laravel Go normally picks an IPv6 wildcard on Cloud, but this app overrides the framework default with <code>0.0.0.0</code> in <code>bootstrap.go:59</code>. <a href="https://laravel.com/cloud/docs/deploy-guides/go#listen-on-the-right-port">Cloud startup probes use IPv6</a>, so an IPv4-only bind won't work.</li>
+<li><strong>Build and start.</strong> Use the commands below. Remove any prefilled npm steps: this repo has no JS build. Remove any auto-added <code>./app migrate --force</code> deploy command: this custom <code>main</code> doesn't dispatch the SDK's CLI commands, and <code>ensureRoster</code> already creates the table during startup.</li>
+<li><strong>Set probes and deploy.</strong> Configure the startup and readiness HTTP paths as <code>/healthz</code>, not the generated app's <code>/up</code>. Deploy. Then open the environment's HTTPS URL.</li>
+</ol>
+<pre class="code-block"># Build command
+CGO_ENABLED=0 go build -trimpath -ldflags='-s -w' -o app .
+
+# Start command
+./app</pre>
+<figure class="figure" id="fig-cloud">
+<div class="figure-label" id="cloud-label">Figure 4 · What changes at deploy time</div>
+<div class="figure-canvas-wrap" role="region" aria-labelledby="cloud-label" tabindex="0"><canvas id="cloud-canvas" width="720" height="155" aria-hidden="true"></canvas></div>
+<div class="figure-controls">
+  <button type="button" class="ctrl-btn" data-environment="local" aria-pressed="false">Local SQLite</button>
+  <button type="button" class="ctrl-btn" data-environment="cloud" aria-pressed="false">Laravel Cloud</button>
+</div>
+<p class="figure-state" id="cloud-status" role="status"></p>
+<figcaption class="figure-caption">Switch environments and track the <strong>listener</strong> and <strong>database URL</strong>. The same Go application serves the UI and API in both.</figcaption>
+</figure>
+<h3>Check the deployment</h3>
+<p>Use the assigned HTTPS URL in place of the example. The health route should return <code>200</code> without login, and the landing page should return <code>401</code> without credentials.</p>
+<pre class="code-block">base='https://YOUR-CLOUD-HOST'
+curl -I "$base/healthz"
+curl -I "$base/"
+curl -u organizer "$base/api/team-pool"  # curl prompts for the password</pre>
+<p>In a test environment, sign in as organizer, add a dummy player, generate a lineup, and redeploy. Confirm the dummy player persists. If you configured a team-builder account, use a separate browser session to verify that the team builder works but Roster is unavailable. If a deploy never becomes ready, check the startup logs and the IPv6 bind before changing the probe timeout. If probes pass but the roster fails, inspect the app logs and database attachment; the health endpoint isn't a continuous database check.</p>
+</section>
+<section id="tests"><h2>7. Prove it before you change it</h2>
+<pre class="code-block">go test -count=1 ./...</pre>
+<p><code>main_test.go</code> builds a real app with <code>newApp</code> and sends <code>httptest</code> requests to <code>ServeHTTP</code>. That exercises the routes, authorization and database wiring without a running network server. The default API test opens a temporary SQLite roster with a legacy row, while the permission test checks that a team builder can generate teams but gets neither access to organizer routes nor phone data. <code>TestBalance</code> exercises the pure Go solver separately.</p>
+<p>Set <code>TEST_DATABASE_URL</code> to a <strong>disposable PostgreSQL database</strong> to run the same API suite there. Never point it at production: the suite inserts and deletes test rows. For a first contribution, add a solver test for a tied lineup or an HTTP test for a new validation rule. Put the test at the layer that owns the behavior.</p>
+<p class="note">The <code>deploy/tuesdays-basketball.service</code> file is a separate systemd setup for a VM with SQLite. Laravel Cloud does not use it.</p>
+</section>
+  </main>
+</div>
+<footer class="article-footer">
+  <p>Sources: the app code at <code>063c428</code> (paths and lines above), the <a href="https://laravel.com/blog/introducing-laravel-for-go">Laravel Go introduction</a>, the official <a href="https://laravel.com/cloud/docs/deploy-guides/laravel-go">Laravel Go deploy guide</a> and the general <a href="https://laravel.com/cloud/docs/deploy-guides/go">Go deploy guide</a>.</p>
+  <p>Layout adapted from <a href="https://github.com/analyticalmonk/explain-this">explain-this</a>. Template license:</p>
+  <details><summary>MIT license · Copyright (c) 2026 analyticalmonk</summary>
+  <pre class="code-block">MIT License
+
+Copyright (c) 2026 analyticalmonk
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the &quot;Software&quot;), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED &quot;AS IS&quot;, WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+</pre></details>
+</footer>
+<script>
+function initCanvas(id) {
+  const canvas = document.getElementById(id);
+  const w = canvas.width, h = canvas.height;
+  const dpr = window.devicePixelRatio || 1;
+  canvas.style.aspectRatio = `${w} / ${h}`;
+  canvas.width = Math.round(w * dpr);
+  canvas.height = Math.round(h * dpr);
+  const ctx = canvas.getContext('2d');
+  ctx.scale(canvas.width / w, canvas.height / h);
+  return { ctx, w, h };
+}
+(function () {
+  const { ctx, w, h } = initCanvas('startup-canvas');
+  const steps = [
+    ['Read settings', 'config.ReadEnv', 'main.go:14', 'Process environment and optional .env'],
+    ['Construct app', 'laravel.New', 'bootstrap.go:73', 'Drivers, route groups, assets, and middleware'],
+    ['Create roster', 'ensureRoster', 'bootstrap.go:96', 'Initialize schema before opening the listener'],
+    ['Accept traffic', 'app.Serve', 'main.go:20', 'API, embedded website, and /healthz'],
+  ];
+  let current = 0;
+  const status = document.getElementById('startup-status');
+  const previous = document.getElementById('startup-prev');
+  const next = document.getElementById('startup-next');
+  function draw() {
+    ctx.clearRect(0, 0, w, h);
+    steps.forEach(([label, symbol, source], i) => {
+      const x = 18 + 176 * i;
+      ctx.fillStyle = i === current ? '#973616' : '#f5eee6';
+      ctx.beginPath(); ctx.roundRect(x, 38, 156, 85, 8); ctx.fill();
+      ctx.fillStyle = i === current ? '#fff' : '#41322a';
+      ctx.font = 'bold 16px system-ui'; ctx.fillText(label, x + 12, 65);
+      ctx.font = '13px monospace'; ctx.fillText(symbol, x + 12, 88);
+      ctx.font = '12px system-ui'; ctx.fillText(source, x + 12, 108);
+      if (i < steps.length - 1) { ctx.fillStyle = '#973616'; ctx.fillText('→', x + 160, 86); }
+    });
+    const [label, , source, explanation] = steps[current];
+    status.textContent = `${current + 1}/${steps.length} · ${label} (${source}): ${explanation}.`;
+    previous.disabled = current === 0;
+    next.disabled = current === steps.length - 1;
+  }
+  previous.addEventListener('click', () => { current--; draw(); });
+  next.addEventListener('click', () => { current++; draw(); });
+  document.getElementById('startup-reset').addEventListener('click', () => { current = 0; draw(); });
+  draw();
+})();
+
+(function () {
+  const { ctx, w, h } = initCanvas('request-canvas');
+  const cases = {
+    generate: ['POST /api/teams', 'Account OK', 'Write guard', 'createTeams', '200 · lineup JSON', 'An enabled team-builder account generates a lineup without receiving phone data.'],
+    roster: ['GET /api/players', 'Account OK', 'Organizer only', 'Stopped', '403 · forbidden', 'The same account cannot reach the organizer roster handler.'],
+    organizer: ['GET /api/players', 'Account OK', 'Organizer OK', 'listPlayers', '200 · roster JSON', 'The organizer reaches the handler and receives roster data, including phones.'],
+    probe: ['HEAD /healthz', 'Built-in health', 'Bypassed', 'Bypassed', '200 · no login', 'Laravel Go answers the probe before app middleware.'],
+  };
+  const buttons = [...document.querySelectorAll('[data-request]')];
+  const status = document.getElementById('request-status');
+  function draw(key) {
+    const [request, auth, guard, handler, result, explanation] = cases[key];
+    buttons.forEach(btn => btn.setAttribute('aria-pressed', String(btn.dataset.request === key)));
+    ctx.clearRect(0, 0, w, h);
+    ctx.fillStyle = '#28221d'; ctx.font = 'bold 18px monospace'; ctx.fillText(request, 24, 37);
+    [auth, guard, handler, result].forEach((label, i) => {
+      const x = 22 + 175 * i;
+      ctx.fillStyle = i === 3 ? '#973616' : '#f5eee6';
+      ctx.beginPath(); ctx.roundRect(x, 59, 152, 56, 8); ctx.fill();
+      ctx.fillStyle = i === 3 ? '#fff' : '#41322a'; ctx.font = 'bold 14px system-ui';
+      ctx.textAlign = 'center'; ctx.fillText(label, x + 76, 93); ctx.textAlign = 'left';
+      if (i < 3) { ctx.fillStyle = '#973616'; ctx.fillText('→', x + 157, 93); }
+    });
+    status.textContent = `${request}: ${result}. ${explanation}`;
+  }
+  buttons.forEach(btn => btn.addEventListener('click', () => draw(btn.dataset.request)));
+  draw('generate');
+})();
+
+(function () {
+  const { ctx, w, h } = initCanvas('balance-canvas');
+  const ranks = [9, 8, 3, 2];
+  const masks = [3, 5, 9];
+  const total = ranks.reduce((a, b) => a + b, 0);
+  let current = 0;
+  let best = Infinity;
+  const next = document.getElementById('balance-next');
+  const status = document.getElementById('balance-status');
+  function draw() {
+    ctx.clearRect(0, 0, w, h);
+    const teams = [[], []];
+    ranks.forEach((rank, i) => teams[masks[current] & (1 << i) ? 0 : 1].push(rank));
+    const [a, b] = teams.map(team => team.reduce((sum, rank) => sum + rank, 0));
+    const gap = Math.abs(a - b);
+    best = Math.min(best, gap);
+    teams.forEach((team, i) => {
+      const y = 38 + 60 * i;
+      ctx.fillStyle = '#41322a'; ctx.font = 'bold 16px system-ui'; ctx.fillText(`Team ${i + 1}`, 23, y + 24);
+      team.forEach((rank, j) => {
+        const x = 113 + j * 60;
+        ctx.fillStyle = i === 0 ? '#973616' : '#314b6d';
+        ctx.beginPath(); ctx.roundRect(x, y, 46, 38, 6); ctx.fill();
+        ctx.fillStyle = '#fff'; ctx.font = 'bold 17px monospace'; ctx.fillText(rank, x + 15, y + 25);
+      });
+      ctx.fillStyle = '#41322a'; ctx.font = '16px monospace'; ctx.fillText(`= ${i ? b : a}`, 240, y + 24);
+    });
+    ctx.fillStyle = '#f5eee6'; ctx.fillRect(355, 38, 341, 98);
+    ctx.fillStyle = '#41322a'; ctx.font = 'bold 18px system-ui'; ctx.fillText(`Gap ${gap} · Best ${best}`, 377, 76);
+    ctx.font = '15px monospace'; ctx.fillText(`Mask ${masks[current].toString(2).padStart(4, '0')}`, 377, 107);
+    const optimal = best === total % 2;
+    next.disabled = optimal || current === masks.length - 1;
+    status.textContent = `Split ${current + 1}: ${teams[0].join(' + ')} versus ${teams[1].join(' + ')}. Gap ${gap}, best ${best}.${optimal ? ' Optimal: the loop stops.' : ''}`;
+  }
+  next.addEventListener('click', () => { current++; draw(); });
+  document.getElementById('balance-reset').addEventListener('click', () => { current = 0; best = Infinity; draw(); });
+  draw();
+})();
+
+(function () {
+  const { ctx, w, h } = initCanvas('cloud-canvas');
+  const states = {
+    local: ['Your browser', '127.0.0.1:8000', 'SQLite file', 'SQLITE_PATH', 'Local demo: go run . uses the throwaway SQLite file.'],
+    cloud: ['Cloud HTTPS edge', 'Cloud forwards to [::]:PORT', 'Serverless Postgres', 'DATABASE_URL', 'Cloud: ./app listens on the injected port and uses the attached database.'],
+  };
+  const buttons = [...document.querySelectorAll('[data-environment]')];
+  const status = document.getElementById('cloud-status');
+  function draw(key) {
+    const [client, address, database, setting, explanation] = states[key];
+    buttons.forEach(btn => btn.setAttribute('aria-pressed', String(btn.dataset.environment === key)));
+    ctx.clearRect(0, 0, w, h);
+    [[22, client, address], [255, 'Go executable', 'Embedded UI + API'], [488, database, setting]].forEach(([x, title, label], i) => {
+      ctx.fillStyle = i === 1 ? '#973616' : '#f5eee6';
+      ctx.beginPath(); ctx.roundRect(x, 39, 210, 84, 8); ctx.fill();
+      ctx.fillStyle = i === 1 ? '#fff' : '#41322a';
+      ctx.font = 'bold 16px system-ui'; ctx.fillText(title, x + 12, 73);
+      ctx.font = '13px system-ui'; ctx.fillText(label, x + 12, 99);
+      if (i < 2) { ctx.fillStyle = '#973616'; ctx.fillText('→', x + 216, 84); }
+    });
+    status.textContent = explanation;
+  }
+  buttons.forEach(btn => btn.addEventListener('click', () => draw(btn.dataset.environment)));
+  draw('cloud');
+})();
+// ========== Sidebar scroll tracking ==========
+// Highlights the TOC entry for the section currently in view. Works with any
+// number of sidebar entries - reads them dynamically from #toc.
+(function() {
+  const links = document.querySelectorAll('#toc a');
+  const sections = [];
+  links.forEach(link => {
+    const id = link.getAttribute('href').slice(1);
+    const el = document.getElementById(id);
+    if (el) sections.push({ id, el, link });
+  });
+
+  function update() {
+    const scrollY = window.scrollY + 80;
+    let current = sections[0];
+    for (const s of sections) {
+      if (s.el.offsetTop <= scrollY) current = s;
+    }
+    links.forEach(l => { l.classList.remove('active'); l.removeAttribute('aria-current'); });
+    if (current) { current.link.classList.add('active'); current.link.setAttribute('aria-current', 'location'); }
+  }
+
+  window.addEventListener('scroll', update, { passive: true });
+  update();
+})();
+</script>
+
+</body>
+</html>

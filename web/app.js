@@ -3,6 +3,8 @@
 const icons = {
   court: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M12 5v14M3 9h4v6H3m18-6h-4v6h4"/><circle cx="12" cy="12" r="2.5"/>',
   users: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2m20 0v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/><circle cx="9" cy="7" r="4"/>',
+  clock: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6m-3 0v3m5 1 2-2"/>',
+  sound: '<path d="M3 9h4l5-4v14l-5-4H3zM15 9a4 4 0 0 1 0 6m3-9a8 8 0 0 1 0 12"/>',
   clip: '<rect x="8" y="3" width="8" height="4" rx="1"/><path d="M8 5H6a2 2 0 0 0-2 2v13a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1V7a2 2 0 0 0-2-2h-2m-8 7h8m-8 4h5"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
   info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-8h.01"/>',
@@ -99,10 +101,11 @@ window.addEventListener('pageshow', event => {
 });
 
 function showRoute(focus = false) {
-  const route = state.canManageRoster && location.hash === '#roster' ? 'roster' : 'create';
+  const route = location.hash === '#timer' ? 'timer'
+    : state.canManageRoster && location.hash === '#roster' ? 'roster' : 'create';
   byId('nav-roster').hidden = !state.canManageRoster;
   byId('rank-legend').hidden = !state.canManageRoster;
-  for (const name of ['create', 'roster']) {
+  for (const name of ['create', 'roster', 'timer']) {
     byId(`${name}-view`).hidden = name !== route;
     if (name === route) byId(`nav-${name}`).setAttribute('aria-current', 'page');
     else byId(`nav-${name}`).removeAttribute('aria-current');

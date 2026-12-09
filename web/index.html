@@ -9,6 +9,7 @@
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/styles.css">
   <script src="/app.js" defer></script>
+  <script src="/timer.js" defer></script>
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
@@ -21,6 +22,7 @@
       <nav aria-label="Main navigation">
         <a href="#create" id="nav-create" aria-current="page"><span data-icon="court"></span>Create teams</a>
         <a href="#roster" id="nav-roster" hidden><span data-icon="users"></span>Roster</a>
+        <a href="#timer" id="nav-timer"><span data-icon="clock"></span>Game timer</a>
       </nav>
       <span class="header-label"><i></i> ARCADE MODE</span>
     </div>
@@ -103,6 +105,56 @@
         </div>
         <p class="panel-copy">Power rankings are from <strong>1–10</strong>, with <strong>10</strong> strongest. Phone numbers stay off the team builder.</p>
         <div id="roster-list"></div>
+      </section>
+    </div>
+    <div id="timer-view" hidden>
+      <section class="timer-cabinet" id="game-clock" data-state="ready" aria-labelledby="timer-title">
+        <header class="timer-marquee">
+          <div class="kicker">03 // SCOREBOARD</div>
+          <h1 id="timer-title" tabindex="-1">Game timer</h1>
+        </header>
+        <div class="timer-screen">
+          <p class="timer-label">TIME REMAINING</p>
+          <div id="timer-digits" role="timer" aria-live="off" aria-label="Time remaining">10:00</div>
+          <p class="timer-status" id="timer-status" role="status">Ready to play</p>
+        </div>
+        <div class="timer-controls">
+          <button class="button primary" type="button" id="timer-toggle">Start</button>
+          <button class="button secondary" type="button" id="timer-reset">Reset clock</button>
+          <button class="button secondary" type="button" id="score-toggle" aria-controls="scoreboard" aria-expanded="false">Show scoreboard</button>
+        </div>
+        <section class="scoreboard" id="scoreboard" aria-labelledby="scoreboard-title" hidden>
+          <h2 id="scoreboard-title" class="kicker">SCOREBOARD</h2>
+          <div class="score-teams">
+            <section class="score-team" aria-labelledby="team-one">
+              <h3 id="team-one">Team 1</h3>
+              <p class="team-points" id="score-one">0</p>
+              <div class="score-buttons">
+                <button class="button secondary" type="button" data-team="one" data-points="2" aria-label="Add 2 points to Team 1">+2</button>
+                <button class="button secondary" type="button" data-team="one" data-points="3" aria-label="Add 3 points to Team 1">+3</button>
+              </div>
+            </section>
+            <section class="score-team" aria-labelledby="team-two">
+              <h3 id="team-two">Team 2</h3>
+              <p class="team-points" id="score-two">0</p>
+              <div class="score-buttons">
+                <button class="button secondary" type="button" data-team="two" data-points="2" aria-label="Add 2 points to Team 2">+2</button>
+                <button class="button secondary" type="button" data-team="two" data-points="3" aria-label="Add 3 points to Team 2">+3</button>
+              </div>
+            </section>
+          </div>
+          <p id="score-status" class="sr-only" role="status"></p>
+          <div class="score-buttons">
+            <button class="button secondary" type="button" id="score-undo" disabled>Undo last basket</button>
+            <button class="button secondary" type="button" id="score-reset" disabled>Reset scores</button>
+          </div>
+        </section>
+        <div class="timer-sound">
+          <p>Beeps at <strong>4:00, 2:00, 1:00</strong> left. Final buzzer at <strong>0:00</strong>.</p>
+          <button class="button secondary" type="button" id="timer-test"><span data-icon="sound"></span>Test beep</button>
+          <p class="error" id="timer-audio-error" role="status" hidden></p>
+        </div>
+        <p class="timer-tip">Turn up your device volume and keep this page open and your screen awake for game alerts.</p>
       </section>
     </div>
   </main>

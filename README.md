@@ -29,6 +29,12 @@ Portrait sprites: NBA Jam (SNES), from the supplied sprite sheet ripped by MATRE
 
 To enable a separate team-builder login, set `TEAM_BUILDER_PASSWORD` in the environment. Its username defaults to `deni` and can be overridden with `TEAM_BUILDER_USER`. This login can see names and portraits, but never receives individual rankings, exact totals, or phone numbers. The server balances using broad skill bands and a default weight for guests, and shows squad-level descriptions instead of scores. After a manual swap, affected squads say **Adjusted lineup**. This login cannot manage the roster. Use a unique password and never commit it to Git.
 
+## Run a game
+
+Open **Game timer** and tap **Start** for a 10-minute countdown. Use **Pause** and **Resume** for stoppages. The clock beeps with 4, 2, and 1 minute left and plays a longer buzzer at zero. Use **Test beep** to check your volume before tip-off and keep the page open and the screen awake.
+
+Tap **Show scoreboard** to give either team **+2** or **+3** points. You can undo the last basket or reset both scores without changing the clock. The timer and scores stay in place when you switch between the app’s tabs, but don’t survive a page reload.
+
 ## Deploy to Laravel Cloud
 
 Use Cloud's Go runtime. The app uses the official `go.laravel.com` framework for bootstrapping, HTTP routing, middleware, and database connections. See the [official Laravel Go deployment guide](https://laravel.com/cloud/docs/deploy-guides/laravel-go).
